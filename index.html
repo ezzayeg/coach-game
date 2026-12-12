@@ -269,6 +269,7 @@
         for (var i = 0; i < CLUBS.length; i++) if (CLUBS[i].id === id) return CLUBS[i];
         return CLUBS[0];
     }
+    function clubLabel(id) { return id === 'free' ? 'سوق الأحرار' : clubName(id); }
     function clubName(id) {
         if (id === 'custom') return (state && state.customName) ? state.customName : 'فريقي';
         return clubById(id).name;
@@ -309,6 +310,139 @@
         var base = Math.pow(Math.max(p.rating - 52, 4), 2) * 9000;
         var ageF = p.age <= 23 ? 1.15 : p.age <= 29 ? 1 : p.age <= 32 ? 0.8 : 0.6;
         return Math.round(base * ageF / 50000) * 50000;
+    }
+
+    /* ================= عالم الأندية: سوق بين الفرق كلها ================= */
+    function initWorld(st) {
+        var rosters = {}, cash = {};
+        CLUBS.forEach(function (c) {
+            rosters[c.id] = genSquad(c.id, st.seed).map(function (p) { return Object.assign({}, p); });
+            cash[c.id] = c.budget;
+        });
+        return { rosters: rosters, cash: cash, moves: [], window: 0, seq: 0 };
+    }
+    function worldReady() {
+        if (!state.world || !state.world.rosters) state.world = initWorld(state);
+        if (!state.world.cash) state.world.cash = {};
+        if (!state.world.moves) state.world.moves = [];
+        if (state.world.seq == null) state.world.seq = 0;
+        return state.world;
+    }
+    function rosterOf(clubId) {
+        if (state && clubId === state.clubId) return state.squad;
+        var w = worldReady();
+        if (!w.rosters[clubId]) w.rosters[clubId] = genSquad(clubId, state.seed).map(function (p) { return Object.assign({}, p); });
+        return w.rosters[clubId];
+    }
+    function findWorldPlayer(id) {
+        var w = state && state.world;
+        if (!w || !w.rosters) return null;
+        var keys = Object.keys(w.rosters);
+        for (var i = 0; i < keys.length; i++) {
+            var arr = w.rosters[keys[i]];
+            for (var j = 0; j < arr.length; j++) if (arr[j].id === id) return { p: arr[j], clubId: keys[i] };
+        }
+        return null;
+    }
+    function strengthOf(clubId) {
+        if (state && clubId === state.clubId) return teamStrength().avgRating;
+        var sq = rosterOf(clubId).slice().sort(function (a, b) { return b.rating - a.rating; }).slice(0, 11);
+        if (!sq.length) return clubById(clubId).str;
+        var s = 0; sq.forEach(function (p) { s += p.rating; });
+        return s / sq.length;
+    }
+    function avgPosRating(sq, pos) {
+        var arr = sq.filter(function (p) { return p.pos === pos; });
+        if (!arr.length) return 55;
+        var s = 0; arr.forEach(function (p) { s += p.rating; });
+        return s / arr.length;
+    }
+    function recordMove(mv) {
+        var w = worldReady();
+        w.seq++;
+        mv.id = 'mv' + w.seq;
+        mv.season = state.season;
+        mv.week = state.week;
+        w.moves.unshift(mv);
+        if (w.moves.length > 90) w.moves.length = 90;
+        return mv;
+    }
+    function movePlayerTo(p, fromId, toId, fee, kind) {
+        var from = rosterOf(fromId), to = rosterOf(toId);
+        var i = from.indexOf(p);
+        if (i < 0) { for (var k = 0; k < from.length; k++) if (from[k].id === p.id) { i = k; break; } }
+        if (i >= 0) from.splice(i, 1);
+        if (to.indexOf(p) < 0) to.push(p);
+        var w = worldReady();
+        w.cash[fromId] = (w.cash[fromId] || 0) + fee;
+        w.cash[toId] = (w.cash[toId] || 0) - fee;
+        return recordMove({ playerId: p.id, name: p.name, pos: p.pos, rating: p.rating, from: fromId, to: toId, fee: fee, kind: kind, mine: false });
+    }
+    function sellToClub(p, buyerId, fee, kind) {
+        var inSquad = playerById(p.id);
+        if (!inSquad) return null;
+        state.squad = state.squad.filter(function (x) { return x.id !== p.id; });
+        state.lineup = state.lineup.filter(function (x) { return x !== p.id; });
+        state.budget += fee;
+        var to = rosterOf(buyerId);
+        if (to.indexOf(p) < 0) to.push(p);
+        var w = worldReady();
+        w.cash[buyerId] = (w.cash[buyerId] || 0) - fee;
+        var mv = recordMove({ playerId: p.id, name: p.name, pos: p.pos, rating: p.rating, from: state.clubId, to: buyerId, fee: fee, kind: kind, mine: true });
+        if (state.lineup.length < 11) autoLineup();
+        return mv;
+    }
+    /* السوق بين الأندية: بيحصل مرتين في الموسم، والمدرب مش طرف فيه */
+    function runWorldWindow(tag) {
+        var w = worldReady();
+        w.window++;
+        var r = rng(hashStr('win|' + state.seed + '|' + state.season + '|' + tag + '|' + w.window));
+        var ids = CLUBS.map(function (c) { return c.id; }).filter(function (id) { return id !== state.clubId; });
+        var target = 6 + Math.floor(r() * 5), deals = 0, big = null;
+        for (var tries = 0; tries < 160 && deals < target; tries++) {
+            var buyerId = ids[Math.floor(r() * ids.length)];
+            var sellerId = ids[Math.floor(r() * ids.length)];
+            if (buyerId === sellerId) continue;
+            var buyerSq = rosterOf(buyerId), sellerSq = rosterOf(sellerId);
+            if (buyerSq.length >= 20 || sellerSq.length <= 16) continue;
+            var cand = sellerSq[Math.floor(r() * sellerSq.length)];
+            if (!cand) continue;
+            var val = valueOf(cand);
+            var fee = Math.round(val * (0.95 + r() * 0.6) / 100000) * 100000;
+            if ((w.cash[buyerId] || 0) < fee) continue;
+            if (cand.rating < avgPosRating(buyerSq, cand.pos) + 1) continue;
+            var stars = sellerSq.slice().sort(function (a, b) { return b.rating - a.rating; }).slice(0, 4);
+            if (stars.indexOf(cand) >= 0 && fee < val * 1.4) continue;
+            cand.morale = clamp(cand.morale + 8, 10, 100);
+            cand.fit = 90;
+            var mv = movePlayerTo(cand, sellerId, buyerId, fee, 'ai');
+            if (!big || mv.fee > big.fee) big = mv;
+            deals++;
+        }
+        if (big) news(clubName(big.to) + ' ضم ' + big.name + ' (' + big.rating + ') من ' + clubName(big.from) + ' بـ ' + money(big.fee) + ' ج.م');
+        if (deals) news('السوق قفل: ' + deals + ' انتقال بين الأندية التانية');
+        return deals;
+    }
+    /* لو لاعب زعلان وسيبته، بيمشي لوحده في آخر السوق */
+    function closeMarket(tag) {
+        var leaving = state.squad.filter(function (p) { return p.req; }).sort(function (a, b) { return a.morale - b.morale; });
+        var left = 0;
+        for (var i = 0; i < leaving.length && left < 2; i++) {
+            var p = leaving[i];
+            if (p.morale > 34) continue;
+            if (state.squad.length <= 15) break;
+            var buyers = CLUBS.filter(function (c) { return c.id !== state.clubId; });
+            var r = rng(hashStr('out|' + state.seed + '|' + p.id + '|' + state.season + '|' + tag));
+            var club = buyers[Math.floor(r() * buyers.length)];
+            var fee = Math.round(valueOf(p) * (0.35 + r() * 0.3) / 50000) * 50000;
+            sellToClub(p, club.id, fee, 'forced');
+            news(p.name + ' مشي لوحده ووقع لـ' + clubName(club.id) + ' بـ ' + money(fee) + ' بس — كان ممكن تحله بدري');
+            state.rep = clamp(state.rep - 3, 0, 100);
+            state.dressing = clamp(state.dressing - 4, 0, 100);
+            left++;
+        }
+        if (left) news('غرفة اللبس شافت لاعبين بيمشوا — اللي عايز يمشي بيمشي');
+        return left;
     }
 
     /* ================= جدول الدوري ================= */
@@ -369,6 +503,10 @@
             budget: club.budget,
             board: 62,
             fans: 58,
+            dressing: 60,
+            rep: 48,
+            feuds: [],
+            promises: [],
             muted: false,
             slots: 3,
             flags: {},
@@ -393,6 +531,7 @@
             done: false,
             pressDone: true
         };
+        st.world = initWorld(st);
         autoLineup(st);
         st.scout = makeScoutFor(st);
         return st;
@@ -412,8 +551,7 @@
     }
 
     function squadFor(clubId) {
-        if (clubId === state.clubId) return state.squad;
-        return genSquad(clubId, state.seed);
+        return rosterOf(clubId);
     }
     function playerById(id) {
         for (var i = 0; i < state.squad.length; i++) if (state.squad[i].id === id) return state.squad[i];
@@ -422,6 +560,8 @@
     function nameOfPlayerId(id) {
         var p = playerById(id);
         if (p) return p.name;
+        var wp = findWorldPlayer(id);
+        if (wp) return wp.p.name;
         var parts = String(id).split('#');
         if (parts.length === 2 && parts[0].indexOf('m') !== 0) {
             var sq = genSquad(parts[0], state.seed);
@@ -433,6 +573,8 @@
     function clubOfPlayerId(id) {
         var p = playerById(id);
         if (p) return state.clubId;
+        var wp = findWorldPlayer(id);
+        if (wp) return wp.clubId;
         var parts = String(id).split('#');
         return parts[0];
     }
@@ -535,12 +677,16 @@
         state = save;
         return ids;
     }
+    function rosterOfSt(st, clubId) {
+        if (!st.world || !st.world.rosters || !st.world.rosters[clubId]) return genSquad(clubId, st.seed);
+        return st.world.rosters[clubId];
+    }
     function makeScoutFor(st) {
         var opp = opponentOf(st);
         if (!opp) return null;
         var r = rng(hashStr('sc|' + st.seed + '|' + st.week + '|' + st.season));
         var w = WEAKNESSES[Math.floor(r() * WEAKNESSES.length)];
-        var sq = genSquad(opp.id, st.seed).slice().sort(function (a, b) { return b.rating - a.rating; });
+        var sq = rosterOfSt(st, opp.id).slice().sort(function (a, b) { return b.rating - a.rating; });
         var key = sq[0];
         return {
             oppId: opp.id, home: opp.home,
@@ -609,28 +755,246 @@
     }
     function examReady() { return state.dip.lectures >= 3 && state.dip.level < 3; }
 
-    /* ================= الأحداث المفاجئة ================= */
+    /* ================= غرفة اللبس والخلافات ================= */
+    function startFeud(aId, bId, lvl) {
+        for (var i = 0; i < state.feuds.length; i++) {
+            var f = state.feuds[i];
+            if ((f.a === aId && f.b === bId) || (f.a === bId && f.b === aId)) {
+                f.lvl = Math.max(f.lvl, lvl || 1); f.w = state.week; return f;
+            }
+        }
+        var nf = { a: aId, b: bId, lvl: lvl || 1, w: state.week };
+        state.feuds.push(nf);
+        state.dressing = clamp(state.dressing - 5, 0, 100);
+        return nf;
+    }
+    function clearFeud(aId, bId) {
+        state.feuds = state.feuds.filter(function (f) {
+            return !((f.a === aId && f.b === bId) || (f.a === bId && f.b === aId));
+        });
+    }
+    function activeFeuds() {
+        return (state.feuds || []).filter(function (f) { return f.lvl > 0; });
+    }
+    /* خلاف مفتوح بين اتنين في التشكيلة بيأثر على الفريق في الملعب */
+    function feudPenalty() {
+        var n = 0;
+        activeFeuds().forEach(function (f) {
+            if (state.lineup.indexOf(f.a) >= 0 && state.lineup.indexOf(f.b) >= 0) n++;
+        });
+        return Math.max(0.88, 1 - 0.035 * n);
+    }
+    function dressingAvgMorale() {
+        if (!state.squad.length) return 60;
+        var s = 0;
+        state.squad.forEach(function (p) { s += p.morale; });
+        return s / state.squad.length;
+    }
+    /* كيمياء غرفة اللبس بتتحرك ناحية متوسط المعنويات، والخلافات بتاكلها */
+    function tickDressing() {
+        var avg = dressingAvgMorale();
+        state.dressing = clamp(state.dressing + (avg - state.dressing) * 0.18, 0, 100);
+        activeFeuds().forEach(function (f) {
+            state.dressing = clamp(state.dressing - 1.4 * f.lvl, 0, 100);
+            if (f.lvl <= 1 && state.dressing > 70 && Math.random() < 0.12) f.lvl = 0;
+        });
+        state.feuds = state.feuds.filter(function (f) { return f.lvl > 0; });
+    }
+    /* اللاعب اللي بيقعد على الدكة وهو مستواه يستاهل يلعب، معنوياته بتنزل لوحده */
+    function tickPlayingTime() {
+        var weakest = 99;
+        startersOf().forEach(function (p) { if (p.rating < weakest) weakest = p.rating; });
+        state.squad.forEach(function (p) {
+            if (state.lineup.indexOf(p.id) >= 0 || p.inj > 0) return;
+            if (p.rating >= weakest) p.morale = clamp(p.morale - 1.1, 10, 100);
+        });
+    }
+    /* اللاعب اللي معنوياته واطية أسبوعين بيطلب الرحيل */
+    function tickUnhappy() {
+        state.squad.forEach(function (p) {
+            if (p.morale < 30) p.unhappy = (p.unhappy || 0) + 1;
+            else p.unhappy = Math.max(0, (p.unhappy || 0) - 1);
+            if (p.unhappy >= 2 && !p.req) {
+                p.req = true;
+                news(p.name + ' (تقييم ' + p.rating + ') قدم طلب رحيل — معنوياته ' + Math.round(p.morale) + '%');
+            }
+            if (p.req && p.morale > 45) {
+                p.req = false; p.unhappy = 0;
+                news(p.name + ' سحب طلب الرحيل — وضعه اتظبط');
+            }
+        });
+    }
+    /* الوعود بتتحاسب بعد أسابيع، مش ساعتها */
+    function tickPromises() {
+        if (!state.promises || !state.promises.length) return;
+        var keep = [];
+        state.promises.forEach(function (pr) {
+            if (pr.deadline > state.week) { keep.push(pr); return; }
+            var ok = false, txt = '';
+            if (pr.type === 'points') {
+                var pts = myRow().row.pts - pr.pts0;
+                ok = pts >= pr.need;
+                txt = 'وعدت الإدارة بـ' + pr.need + ' نقط من ماتشين، وجبت ' + pts;
+            } else if (pr.type === 'minutes') {
+                var p = playerById(pr.pid);
+                var st = p ? (p.starts || 0) - pr.s0 : 0;
+                ok = !!p && st >= pr.need;
+                txt = 'وعدت ' + (p ? p.name : 'لاعب') + ' بـ' + pr.need + ' ماتش أساسي، وبدأ ' + st;
+                if (p && !ok) { p.morale = clamp(p.morale - 26, 10, 100); p.unhappy = (p.unhappy || 0) + 1; }
+            } else if (pr.type === 'win') {
+                ok = !!state.last && resultOf(state.last) === 'win';
+                txt = 'وعدت الجمهور بماتش كبير، و' + (ok ? 'كسبت' : 'مجاش فوز');
+            }
+            if (ok) {
+                state.board = clamp(state.board + (pr.good || 8), 0, 100);
+                state.rep = clamp(state.rep + (pr.repGood || 4), 0, 100);
+                news('وفيت بوعدك: ' + txt);
+            } else {
+                state.board = clamp(state.board - (pr.bad || 10), 0, 100);
+                state.rep = clamp(state.rep - (pr.repBad || 4), 0, 100);
+                state.fans = clamp(state.fans - (pr.fans || 3), 0, 100);
+                news('الوعد رجع عليك: ' + txt);
+            }
+        });
+        state.promises = keep;
+    }
+    function addPromise(type, extra) {
+        var pr = { type: type, w: state.week };
+        if (type === 'points') { pr.need = extra.need || 4; pr.pts0 = myRow().row.pts; pr.deadline = state.week + 2; }
+        if (type === 'minutes') {
+            var p = playerById(extra.pid);
+            pr.pid = extra.pid; pr.need = 2; pr.s0 = p ? (p.starts || 0) : 0; pr.deadline = state.week + 2;
+        }
+        if (type === 'win') pr.deadline = state.week + 1;
+        state.promises.push(pr);
+        return pr;
+    }
+
+    /* ================= الأحداث المفاجئة: قرارات وتبعات ================= */
+    function clashEvent(escalation) {
+        var r = rng(hashStr('cl|' + state.seed + '|' + state.week + '|' + state.season));
+        var a, b, title, cause;
+        if (escalation) {
+            var f = activeFeuds()[0];
+            if (!f) return null;
+            a = playerById(f.a); b = playerById(f.b);
+            if (!a || !b) return null;
+            title = 'الخلاف اشتعل تاني';
+            cause = a.name + ' و' + b.name + ' لسه فيهم حاجة من اللي حصل قبل كده. النهاردة اتخانقوا تاني في التمرين، والكلام وصل لحد الشتايم قدام الكل.';
+        } else {
+            var sq = state.squad.slice().sort(function (x, y) { return y.rating - x.rating; });
+            var senior = sq[0];
+            var young = state.squad.slice().sort(function (x, y) { return (x.age - y.age) || (x.rating - y.rating); })[0];
+            var pick = Math.floor(r() * 4);
+            if (pick === 0 && senior && young && senior.id !== young.id) {
+                a = senior; b = young; title = 'الكبير بضايق الصغير';
+                cause = senior.name + ' بيعامل ' + young.name + ' بقسوة في التدريب: تعليقات قدام الكل، وبيشيل منه الكورة. ' + young.name + ' سكت كتير والنهاردة رد عليه بغلط.';
+            } else if (pick === 1) {
+                var i1 = Math.floor(r() * state.squad.length);
+                a = state.squad[i1];
+                b = state.squad[(i1 + 1 + Math.floor(r() * (state.squad.length - 1))) % state.squad.length];
+                title = 'شتمة في التمرين';
+                cause = a.name + ' و' + b.name + ' دخلوا في بعض بعد تدخل قوي. ' + a.name + ' شتم ' + b.name + ' قدام نص الفريق، والاتنين مش راضيين يتكلموا.';
+            } else {
+                var i2 = Math.floor(r() * state.squad.length);
+                a = state.squad[i2];
+                b = state.squad[(i2 + 3) % state.squad.length];
+                title = 'اتنين مش بيتكلموا';
+                cause = a.name + ' و' + b.name + ' بقالهم أسبوع مش بيمرروا لبعض في التمرين، وكل واحد بيشتكي من التاني في غرفة اللبس.';
+            }
+            if (!a || !b || a.id === b.id) return null;
+        }
+        return {
+            kind: 'clash', title: title, body: cause, aId: a.id, bId: b.id,
+            opts: [
+                { t: 'تعاقب الاتنين قدام الفريق', eff: { a: -12, b: -12, dressing: 6, board: 4, rep: 2 }, feud: 'clear',
+                    note: 'الحزم بيثبت القواعد، بس الاتنين هيزعلوا منك' },
+                { t: 'تقف مع الكبير — الصغير هو اللي بدأ', eff: { a: 8, b: -24, dressing: -7, board: -2 }, feud: 'escalate',
+                    note: 'بتكسب الكبير وبتخسر الصغير خالص' },
+                { t: 'تقف مع الصغير — الكبير تعدى حدوده', eff: { a: -20, b: 10, dressing: -5, board: -4, fans: 3, rep: 1 }, feud: 'escalate',
+                    note: 'الكبير هيتضايق جدًا وممكن يطلب يمشي' },
+                { t: 'تقعدهم مع بعض وتقفل الموضوع', eff: { a: 5, b: 5, dressing: 4, board: -3 }, feud: 'clear', slot: true,
+                    note: 'بياكل وقت من أسبوعك' }
+            ]
+        };
+    }
+    function ultimatumEvent(p) {
+        var causes = ['مش لاقي دقايق ومحسوب على الدكة', 'حاسس إن شغله مش متقدّر في غرفة اللبس', 'بقى مش مرتاح مع طريقة اللعب'];
+        var r = rng(hashStr('ul|' + state.seed + '|' + p.id + '|' + state.season));
+        return {
+            kind: 'ultimatum', title: 'طلب رحيل', aId: p.id,
+            body: p.name + ' (تقييم ' + p.rating + ' · ' + POS_AR[p.pos] + ' · ' + p.age + ' سنة) قعد معاك في المكتب: «' + causes[Math.floor(r() * causes.length)] + '. يا تظبط وضعي يا هطلب الرحيل رسميًا».',
+            opts: [
+                { t: 'أوعده إنه يبدأ الماتشين الجايين', eff: { a: 16, dressing: 2 }, promise: 'minutes',
+                    note: 'لو مجاش أساسي في الماتشين، الوعد هيرجع عليك' },
+                { t: 'أقوله يثبت نفسه في التدريب الأول', eff: { a: -8, dressing: -3, rep: 2, board: 2 },
+                    note: 'موقف حازم، بس اللاعب هيزعل أكتر' },
+                { t: 'أقبل رحيله وأبيعه دلوقتي', eff: { dressing: -4, board: 2, rep: -1 }, leave: true,
+                    note: 'بتاخد فلوسه بس بتخسر لاعب' },
+                { t: 'أسيب الموضوع وأشوف', eff: { a: -4, dressing: -2 },
+                    note: 'هيفضل زعلان، ولو السوق قفل وهو كده هيمشي' }
+            ]
+        };
+    }
+    function boardEvent() {
+        return {
+            kind: 'board', title: 'طلب من مجلس الإدارة',
+            body: 'رئيس النادي طلبك في المكتب: «عايز 4 نقط على الأقل من الماتشين الجايين، وعايز وعد منك قدام المجلس».',
+            opts: [
+                { t: 'موافق: 4 نقط من الماتشين', eff: { board: 6, fans: 3, squad: -2 }, promise: 'points4',
+                    note: 'الوعد بيتحاسب بعد ماتشين' },
+                { t: 'أوعد بـ6 نقط بس عايز لاعب جديد', eff: { board: -4, budget: 2500000 }, promise: 'points6',
+                    note: 'فلوس دلوقتي، وهدف أصعب' },
+                { t: 'مش هبوعد بحاجة مش في إيدي', eff: { board: -7, fans: -2, squad: 2 },
+                    note: 'اللاعيبة هتحترمك، المجلس لأ' }
+            ]
+        };
+    }
+    function fansEvent() {
+        return {
+            kind: 'fans', title: 'الألتراس على باب التدريب',
+            body: 'مجموعة من الألتراس وقفت على باب الملعب وعلّقت لافتة: «الفريق بيلعب من غير روح». عايزين حد من الجهاز يتكلم معاهم.',
+            opts: [
+                { t: 'انزل تقابلهم بنفسك', eff: { fans: 10, dressing: -4, board: 2 }, slot: true,
+                    note: 'بياكل وقت، واللاعيبة هتحس إنك بتحميهم' },
+                { t: 'تطلع في مؤتمر وتوعدهم بماتش كبير', eff: { fans: 6, board: -3, squad: -2 }, promise: 'win',
+                    note: 'وعد بيتحاسب بعد الماتش الجاي' },
+                { t: 'متتكلمش خالص', eff: { fans: -8, dressing: 3, board: 1 },
+                    note: 'اللاعيبة هتاخد بالها إنك ساكت' }
+            ]
+        };
+    }
+    function pressEvent() {
+        var pool2 = PRESS[state.last ? resultOf(state.last) : 'draw'];
+        var r = rng(hashStr('pev|' + state.seed + '|' + state.week));
+        var qq = pool2[Math.floor(r() * pool2.length)];
+        return {
+            kind: 'press', title: 'مؤتمر صحفي طارئ', body: 'صحفي وقفك في الممر قبل التدريب. سألك: «' + qq.q + '»',
+            opts: qq.a.map(function (a) {
+                return { t: a.t, eff: { fans: a.e.fans, board: a.e.board, squad: a.e.morale, rep: a.e.rep || 0 }, note: a.n || '', promise: a.promise || null };
+            })
+        };
+    }
     function rollEvent() {
         if (state.done || state.sacked) return;
         var r = rng(hashStr('ev|' + state.seed + '|' + state.week + '|' + state.season));
-        if (r() > 0.62) return;
-        var kinds = ['trouble', 'quiz', 'board', 'press'];
+        var f = activeFeuds()[0];
+        if (f && r() < 0.45) { state.event = clashEvent(true); if (state.event) return; }
+        var req = state.squad.filter(function (p) { return p.req; }).sort(function (a, b) { return a.morale - b.morale; })[0];
+        if (req && r() < 0.5) { state.event = ultimatumEvent(req); return; }
+        if (r() > 0.8) return;
+        var kinds = ['clash', 'board', 'press', 'fans', 'clash', 'ultimatum'];
         var kind = kinds[Math.floor(r() * kinds.length)];
-        if (kind === 'trouble') {
-            var pool = state.squad.filter(function (p) { return p.morale < 70; });
-            if (!pool.length) pool = state.squad.slice();
-            var p = pool[Math.floor(r() * pool.length)];
-            state.event = { kind: 'trouble', playerId: p.id, title: 'مشكلة في غرفة اللبس', body: p.name + ' طلب يكلمك: «أنا مش لاعيبة دكة، لو مش هبدأ ماتشات أنا هفكر أمشي».' };
-        } else if (kind === 'quiz') {
-            var q = quizQuestion('ev|' + state.seed + '|' + state.week);
-            state.event = { kind: 'quiz', title: 'سؤال مفاجئ في المحاضرة', body: 'الدكتور سأل سؤال في نص المحاضرة، وكل اللاعيبة المدربين بتبصلك.', q: q };
-        } else if (kind === 'board') {
-            state.event = { kind: 'board', title: 'طلب من مجلس الإدارة', body: 'رئيس النادي عايز «4 نقط على الأقل» من الماتشين الجايين، وعايز وعد منك.' };
-        } else {
-            var pool2 = PRESS[state.last ? resultOf(state.last) : 'draw'];
-            var qq = pool2[Math.floor(r() * pool2.length)];
-            state.event = { kind: 'press', title: 'مؤتمر صحفي طارئ', body: 'صحفي وقفك في الممر قبل التدريب.', q: qq };
+        var ev = null;
+        if (kind === 'clash') ev = clashEvent(false);
+        if (kind === 'board') ev = boardEvent();
+        if (kind === 'press') ev = pressEvent();
+        if (kind === 'fans') ev = fansEvent();
+        if (kind === 'ultimatum') {
+            var pool = state.squad.filter(function (p) { return p.morale < 55; }).sort(function (a, b) { return a.morale - b.morale; });
+            if (pool.length) ev = ultimatumEvent(pool[0]);
         }
+        state.event = ev || boardEvent();
     }
 
     function teamStrength() {
@@ -654,9 +1018,10 @@
         if (state.press === 'high') { pA = 1.06; pD = 0.95; }
         if (state.press === 'low') { pA = 0.95; pD = 1.05; }
         var bonus = (1 + (state.tacticBonus || 0) / 100) * (1 + scoutBonusNow() / 100);
+        var feud = feudPenalty();
         return {
-            att: att * q * sA * pA * bonus,
-            def: def * q * sD * pD * bonus,
+            att: att * q * sA * pA * bonus * feud,
+            def: def * q * sD * pD * bonus * feud,
             avgRating: avg(st, function (p) { return p.rating; }),
             fit: fit, mor: mor
         };
@@ -666,10 +1031,10 @@
         var mine = home || away;
         var my = mine ? teamStrength() : null;
         var oppId = home ? awayId : homeId;
-        var opp = clubById(oppId).str;
+        var opp = strengthOf(oppId);
         var aH, dH, aA, dA;
-        if (home) { aH = my ? my.att : clubById(homeId).str; dH = my ? my.def : clubById(homeId).str; aA = opp; dA = opp; }
-        else { aA = my ? my.att : clubById(awayId).str; dA = my ? my.def : clubById(awayId).str; aH = opp; dH = opp; }
+        if (home) { aH = my ? my.att : strengthOf(homeId); dH = my ? my.def : strengthOf(homeId); aA = opp; dA = opp; }
+        else { aA = my ? my.att : strengthOf(awayId); dA = my ? my.def : strengthOf(awayId); aH = opp; dH = opp; }
         var hRnd = 0.94 + Math.random() * 0.12, aRnd = 0.94 + Math.random() * 0.12;
         var xH = clamp(1.45 * Math.pow((aH * hRnd) / (dA * aRnd), 2.5) * 1.09, 0.15, 4.6);
         var xA = clamp(1.45 * Math.pow((aA * aRnd) / (dH * hRnd), 2.5) * 0.95, 0.15, 4.6);
@@ -709,8 +1074,8 @@
         var myGoals = isHome ? m.hg : m.ag, oppGoals = isHome ? m.ag : m.hg;
         var win = myGoals > oppGoals, draw = myGoals === oppGoals;
         var oppId = isHome ? m.away : m.home;
-        var oppStr = clubById(oppId).str;
-        var diff = oppStr - clubById(state.clubId).str;
+        var oppStr = strengthOf(oppId);
+        var diff = oppStr - strengthOf(state.clubId);
         var delta = win ? 8 : draw ? 0 : -9;
         if (!win && !draw) delta -= clamp(diff * 0.35, -4, 5);
         if (win) delta += clamp(-diff * 0.3, -2, 4);
@@ -721,9 +1086,11 @@
         state.fans = clamp(state.fans + fd1, 0, 100);
         var mor = win ? 7 : draw ? -1 : -9;
         state.squad.forEach(function (p) { p.morale = clamp(p.morale + mor, 10, 100); });
+        state.rep = clamp(state.rep + (win ? 0.6 : draw ? 0 : -0.5), 0, 100);
         var drain = 12 + (state.press === 'high' ? 7 : 0) + (state.style === 'att' ? 2 : 0);
         var st = startersOf();
         st.forEach(function (p) {
+            p.starts = (p.starts || 0) + 1;
             p.fit = clamp(p.fit - (drain + Math.round(Math.random() * 8)), 15, 100);
             var injChance = 0.035 + (state.press === 'high' ? 0.025 : 0) + (p.fit < 55 ? 0.05 : 0);
             if (Math.random() < injChance) {
@@ -744,12 +1111,42 @@
         state.week++;
         state.pressDone = true;
         state.squad.forEach(function (p) { if (p.inj > 0) p.inj--; });
+        tickDressing();
+        tickPlayingTime();
+        tickUnhappy();
+        tickPromises();
         sanitizeLineup();
         resetWeek();
         makeOffers();
-        if (state.board <= 12) state.sacked = true;
-        if (state.week >= fixtures().length) { state.done = true; state.event = null; }
+        var sackLine = state.rep >= 70 ? 6 : state.rep >= 50 ? 9 : 12;
+        if (state.board <= sackLine) state.sacked = true;
+        var total = fixtures().length;
+        if (state.week === Math.floor(total / 3) || state.week === Math.floor(total * 2 / 3)) {
+            var tag = state.week === Math.floor(total / 3) ? 'winter' : 'spring';
+            var deals = runWorldWindow(tag);
+            var left = closeMarket(tag);
+            if (deals) news('السوق قفل: ' + deals + ' انتقال بين الأندية التانية');
+            if (left) news('السوق قفل وفي لاعيبة مشيت من غير ما تحل وضعها');
+        }
+        if (state.week >= total) { state.done = true; state.event = null; }
         else if (!state.sacked) rollEvent();
+    }
+    /* عرض تدريب من نادي أكبر: الرخصة + سمعتك + نتيجتك */
+    function maybeJobOffer(pos, total) {
+        state.jobOffer = null;
+        if (state.dip.level < 1) return;
+        var cap = state.dip.level === 1 ? 80 : state.dip.level === 2 ? 86 : 99;
+        var mine = strengthOf(state.clubId);
+        var cands = CLUBS.filter(function (c) {
+            return c.id !== state.clubId && c.str > mine + 1 && c.str <= cap;
+        }).sort(function (a, b) { return b.str - a.str; });
+        if (!cands.length) return;
+        var r = rng(hashStr('job|' + state.seed + '|' + state.season + '|' + state.clubId));
+        var chance = clamp((state.rep - 40) / 55 + (pos <= 2 ? 0.45 : pos <= 5 ? 0.15 : 0), 0, 0.92);
+        if (r() > chance) return;
+        var pick = cands[Math.min(cands.length - 1, Math.floor(r() * Math.min(3, cands.length)))];
+        state.jobOffer = { clubId: pick.id };
+        news(clubName(pick.id) + ' عايز يتكلم معاك بخصوص تدريب الفريق');
     }
     function makeOffers() {
         var list = [];
@@ -765,6 +1162,30 @@
             list.push({ id: 'of' + state.week + '_' + i, playerId: p.id, price: price, clubId: club.id });
         }
         state.offersIn = list;
+    }
+    function sellForced(p) {
+        if (!p || !playerById(p.id)) return;
+        var buyers = CLUBS.filter(function (c) { return c.id !== state.clubId; });
+        var r = rng(hashStr('sf|' + state.seed + '|' + p.id + '|' + state.week));
+        var club = buyers[Math.floor(r() * buyers.length)];
+        var fee = Math.round(valueOf(p) * 0.85 / 50000) * 50000;
+        sellToClub(p, club.id, fee, 'agreed');
+        news('اتفقت مع ' + clubName(club.id) + ' على بيع ' + p.name + ' بـ ' + money(fee));
+        return fee;
+    }
+    function sgn(v) { var n = Math.round(v); return (n > 0 ? '+' : '') + n; }
+    function effLine(ev, opt) {
+        var e = opt.eff || {}, out = [];
+        var a = ev.aId ? playerById(ev.aId) : null, b = ev.bId ? playerById(ev.bId) : null;
+        if (e.a && a) out.push(a.name.split(' ')[0] + ' ' + sgn(e.a));
+        if (e.b && b) out.push(b.name.split(' ')[0] + ' ' + sgn(e.b));
+        if (e.squad) out.push('معنويات الفريق ' + sgn(e.squad));
+        if (e.dressing) out.push('غرفة اللبس ' + sgn(e.dressing));
+        if (e.board) out.push('الإدارة ' + sgn(e.board));
+        if (e.fans) out.push('الجمهور ' + sgn(e.fans));
+        if (e.rep) out.push('سمعتك ' + sgn(e.rep));
+        if (e.budget) out.push('الميزانية ' + sgn(e.budget));
+        return out.join(' · ');
     }
     function news(txt) {
         state.news.unshift({ t: 'ج' + (state.week + 1), txt: txt });
@@ -817,53 +1238,53 @@
     var PRESS = {
         win: [
             { q: 'فوز مستحق… إيه اللي عمل الفرق النهاردة؟', a: [
-                { t: 'اللاعيبة نفّذوا اللي اتفقنا عليه، المجهود ده بتاعهم', e: { fans: 4, board: 3, morale: 8 } },
-                { t: 'أنا اللي غيّرت الماتش، التغييرات كانت في وقتها', e: { fans: 2, board: 5, morale: -4 } },
-                { t: 'لسه فيه أخطاء، والفوز مش بيغطيها', e: { fans: -3, board: 4, morale: -2 } }
+                { t: 'اللاعيبة نفّذوا اللي اتفقنا عليه، المجهود ده بتاعهم', e: { fans: 5, board: -2, morale: 8 }, n: 'بتكسب غرفة اللبس وتخسر رصيد عند المجلس' },
+                { t: 'أنا اللي غيّرت الماتش، التغييرات كانت في وقتها', e: { fans: 2, board: 5, morale: -6, rep: 2 }, n: 'المجلس عاجبه، بس اللاعيبة هتحس إنك واخد الفضل' },
+                { t: 'لسه فيه أخطاء، والفوز مش بيغطيها', e: { fans: -2, board: 2, morale: -4, rep: 1 }, n: 'كلام صادق، بس الجمهور واللاعيبة مش مبسوطين' }
             ] },
             { q: 'الجمهور بيحلم باللقب… توعدهم؟', a: [
-                { t: 'اللقب هدفنا وهنجيبه بإذن الله', e: { fans: 9, board: -2, morale: 4 } },
-                { t: 'ماتش ورا ماتش، ومش بنوعد بحاجة مش في إيدينا', e: { fans: 2, board: 5, morale: 2 } },
-                { t: 'الجمهور عايز حاجة وأنا عايز حاجة… وبنشوف', e: { fans: -4, board: 1, morale: 0 } }
+                { t: 'اللقب هدفنا وهنجيبه بإذن الله', e: { fans: 9, board: -3 }, promise: 'title', n: 'وعد بيتحاسب آخر الموسم' },
+                { t: 'ماتش ورا ماتش، ومش بنوعد بحاجة مش في إيدينا', e: { fans: -3, board: 4, rep: 1 }, n: 'المجلس مرتاح، الجمهور لأ' },
+                { t: 'الجمهور عايز حاجة وأنا عايز حاجة… وبنشوف', e: { fans: -5, morale: 2, rep: -1 }, n: 'جواب غامض بيزعّل الجمهور' }
             ] },
             { q: 'فيه لاعيبة لعبوا تحت مستواهم… هتحاسبهم؟', a: [
-                { t: 'أنا مسئول عن أي حاجة بتحصل في الملعب', e: { fans: 5, board: 3, morale: 5 } },
-                { t: 'اللي مش بيلعب بقلبه بيقعد على الدكة', e: { fans: 4, board: 2, morale: -6 } },
-                { t: 'الأرقام بتقول العكس، أنا راضي عن الكل', e: { fans: -2, board: 1, morale: 3 } }
+                { t: 'أنا مسئول عن أي حاجة بتحصل في الملعب', e: { fans: 3, board: -1, morale: 6, rep: 1 }, n: 'بتشيل اللوم عنهم، والمجلس شايفك ضعيف' },
+                { t: 'اللي مش بيلعب بقلبه بيقعد على الدكة', e: { fans: 3, board: 2, morale: -7 }, n: 'الحزم بيعجب الجمهور وبيزعل غرفة اللبس' },
+                { t: 'الأرقام بتقول العكس، أنا راضي عن الكل', e: { fans: -4, board: 1, morale: 3 }, n: 'بتدافع عنهم والجمهور مش مقتنع' }
             ] }
         ],
         draw: [
             { q: 'نقطتين ضاعوا… مين المسئول؟', a: [
-                { t: 'اللاعيبة سابوا الفرص، وأنا معاهم في الغلط', e: { fans: 3, board: 1, morale: 3 } },
-                { t: 'الحكم ظلمنا، وفيه لمسة واضحة', e: { fans: 5, board: -4, morale: 2 } },
-                { t: 'مستوى مقبول، ونقطة مش وحشة', e: { fans: -5, board: 2, morale: 0 } }
+                { t: 'اللاعيبة سابوا الفرص، وأنا معاهم في الغلط', e: { fans: 2, board: 1, morale: -4 }, n: 'بتوزّع اللوم، وغرفة اللبس مش هتنسى' },
+                { t: 'الحكم ظلمنا، وفيه لمسة واضحة', e: { fans: 5, board: -4, rep: -2 }, n: 'الجمهور هيحب كلامك، المجلس لأ' },
+                { t: 'مستوى مقبول، ونقطة مش وحشة', e: { fans: -5, board: 2, morale: 1 }, n: 'واقعي، بس الجمهور عايز أكتر' }
             ] },
             { q: 'التشكيلة النهاردة كانت مفاجأة… ليه؟', a: [
-                { t: 'شفت حاجة في التدريب ومشيت عليها', e: { fans: 1, board: 3, morale: 1 } },
-                { t: 'الإصابات جبرتني، مكنش قدامي حل تاني', e: { fans: 2, board: 2, morale: 0 } },
-                { t: 'غلطة مني، وهصلّحها', e: { fans: 3, board: -1, morale: 4 } }
+                { t: 'شفت حاجة في التدريب ومشيت عليها', e: { board: 3, rep: 1, morale: -2 }, n: 'بتوضح إنك صاحب قرار، واللاعيبة مش فاهمة' },
+                { t: 'الإصابات جبرتني، مكنش قدامي حل تاني', e: { morale: 3, board: -2, fans: -1 }, n: 'بتداري، والمجلس شايفها حجة' },
+                { t: 'غلطة مني، وهصلّحها', e: { fans: 2, board: 1, morale: 4, rep: -1 }, n: 'الصدق بيكسب اللاعيبة، وبيقلل هيبتك شوية' }
             ] },
             { q: 'الجمهور زهق من التعادلات… عندك كلام؟', a: [
-                { t: 'حقهم، وأنا أول واحد مش مبسوط', e: { fans: 6, board: 0, morale: 2 } },
-                { t: 'إحنا بنبني، والنتايج هتيجي', e: { fans: -3, board: 3, morale: 1 } },
-                { t: 'لو نلعب كده كل ماتش هنكسب أغلبهم', e: { fans: -4, board: 1, morale: -2 } }
+                { t: 'حقهم، وأنا أول واحد مش مبسوط', e: { fans: 6, board: -2, morale: -1 }, n: 'الجمهور معاك، والمجلس حاسس إنك بتوافق عليهم' },
+                { t: 'إحنا بنبني، والنتايج هتيجي', e: { board: 3, fans: -4, rep: 1 }, n: 'كلام إدارة، والجمهور مش هيصبر' },
+                { t: 'لو نلعب كده كل ماتش هنكسب أغلبهم', e: { fans: -4, morale: 2, rep: -1 }, n: 'دفاع عن الأداء، والجمهور شايف العكس' }
             ] }
         ],
         loss: [
             { q: 'خسارة… والجمهور بيطالب برأسك', a: [
-                { t: 'أنا اللي بتحمل النتيجة، واللاعيبة مش هما السبب', e: { fans: 4, board: 2, morale: 9 } },
-                { t: 'فيه لاعيبة مش أد المسئولية', e: { fans: 2, board: 1, morale: -8 } },
-                { t: 'الخطة كانت صح، التنفيذ غلط', e: { fans: -4, board: -2, morale: -3 } }
+                { t: 'أنا اللي بتحمل النتيجة، واللاعيبة مش هما السبب', e: { fans: 3, board: -2, morale: 9, rep: 1 }, n: 'بتشيل الضغط عن اللاعيبة، والمجلس هيحاسبك انت' },
+                { t: 'فيه لاعيبة مش أد المسئولية', e: { fans: 2, board: 2, morale: -9 }, n: 'بتدفع غرفة اللبس التمن' },
+                { t: 'الخطة كانت صح، التنفيذ غلط', e: { fans: -4, board: -1, morale: -3, rep: -1 }, n: 'محدش بيصدقك' }
             ] },
             { q: 'الإدارة بتبص على الترتيب… خايف؟', a: [
-                { t: 'أنا مش خايف، أنا شغال', e: { fans: 2, board: 3, morale: 2 } },
-                { t: 'اللي عايز يمشيني يمشيني، الفريق أهم', e: { fans: 5, board: -4, morale: 5 } },
-                { t: 'محتاجين وقت ولاعبين، والوقت مش موجود', e: { fans: -2, board: -5, morale: -1 } }
+                { t: 'أنا مش خايف، أنا شغال', e: { board: 3, morale: -2, rep: 1 }, n: 'واثق، واللاعيبة حاسة إنك مش معاهم' },
+                { t: 'اللي عايز يمشيني يمشيني، الفريق أهم', e: { fans: 5, board: -4, morale: 4 }, n: 'بتكسب الجمهور واللاعيبة وتخسر المجلس' },
+                { t: 'محتاجين وقت ولاعبين، والوقت مش موجود', e: { board: -5, fans: -2, rep: -2 }, n: 'بتبان بتدور على أعذار' }
             ] },
             { q: 'هتعمل إيه في الماتش الجاي؟', a: [
-                { t: 'هغيّر شكل الفريق، مش هكمل بنفس الطريقة', e: { fans: 4, board: 3, morale: 2 } },
-                { t: 'هزود جرعة التدريب، ومحدش مرتاح', e: { fans: 2, board: 1, morale: -5 } },
-                { t: 'نفس الطريقة… الثقة هي الحل', e: { fans: -3, board: -2, morale: 3 } }
+                { t: 'هغيّر شكل الفريق، مش هكمل بنفس الطريقة', e: { fans: 3, board: 2, morale: -3 }, n: 'التغيير مطلوب، واللاعيبة هتحس إنها هي الغلط' },
+                { t: 'هزود جرعة التدريب، ومحدش مرتاح', e: { morale: -4, board: 1, fans: 1 }, n: 'الضغط بيجيب نتيجة أو بيكسر الفريق' },
+                { t: 'نفس الطريقة… الثقة هي الحل', e: { morale: 3, board: -2, fans: -3 }, n: 'ثبات، والجمهور شايفه عناد' }
             ] }
         ]
     };
@@ -1004,7 +1425,7 @@
             h += '<div class="mod-card"><div class="mod-between"><span class="mod-chip">الجولة ' + bd(state.week + 1) + ' من ' + bd(fixtures().length) + '</span>' +
                 '<span class="mod-chip ' + (nf.isHome ? 'green' : '') + '">' + (nf.isHome ? 'على أرضك' : 'بره الأرض') + '</span></div>' +
                 '<div class="mod-fixture"><span class="t">' + esc(clubName(nf.home)) + '</span><span class="vs">×</span><span class="t">' + esc(clubName(nf.away)) + '</span></div>' +
-                '<div class="mod-note" style="text-align:center;margin:2px 0 10px">قوة الخصم ' + bd(clubById(nf.isHome ? nf.away : nf.home).str) + ' · قوة فريقي ' + bd(Math.round(teamStrength().avgRating)) + '</div>';
+                '<div class="mod-note" style="text-align:center;margin:2px 0 10px">قوة الخصم ' + bd(Math.round(strengthOf(nf.isHome ? nf.away : nf.home))) + ' · قوة فريقي ' + bd(Math.round(teamStrength().avgRating)) + '</div>';
             if (sc) {
                 h += '<div class="mod-fac"><span>أسلوب الخصم</span><span class="v">' + esc(sc.style) + ' · ' + bd(sc.formation) + '</span></div>' +
                     '<div class="mod-fac"><span>أخطر لاعب عندهم</span><span class="v">' + esc(sc.keyName) + ' (' + bd(sc.keyRating) + ')</span></div>';
@@ -1020,6 +1441,28 @@
             h += '<button class="mod-btn primary" data-act="play"' + (bad ? ' disabled' : '') + '>' + ico('ball') + ' العب الماتش</button>' +
                 '<button class="mod-btn ghost" data-act="go" data-view="squad">التشكيلة والتكتيك</button></div>';
         }
+        // تحذيرات: طلبات رحيل، خلافات، وعود معلقة
+        var reqs = state.squad.filter(function (p) { return p.req; });
+        var feuds = activeFeuds();
+        var proms = state.promises || [];
+        if (reqs.length || feuds.length || proms.length) {
+            h += '<div class="mod-card"><div class="mod-h2">مفتوح على مكتبك</div>';
+            if (reqs.length) {
+                h += '<div class="mod-warn">' + reqs.length + ' لاعب طالب رحيل: ' +
+                    reqs.slice(0, 3).map(function (p) { return esc(p.name) + ' (' + p.rating + ')'; }).join(' · ') +
+                    ' — لو السوق قفل وهم كده هيمشوا.</div>';
+            }
+            feuds.forEach(function (f) {
+                var a = playerById(f.a), b = playerById(f.b);
+                if (a && b) h += '<div class="mod-warn">خلاف مفتوح بين ' + esc(a.name) + ' و' + esc(b.name) + ' — بيأثر على غرفة اللبس وعلى اللعب لو الاتنين أساسيين.</div>';
+            });
+            proms.forEach(function (pr) {
+                var txt = pr.type === 'points' ? 'وعد الإدارة بـ' + pr.need + ' نقط' :
+                    pr.type === 'minutes' ? 'وعد لاعب بماتشات أساسية' : 'وعد الجمهور بماتش كبير';
+                h += '<div class="mod-note">' + esc(txt) + ' — الحساب بعد ' + bd(Math.max(0, pr.deadline - state.week)) + ' جولة.</div>';
+            });
+            h += '<button class="mod-btn ghost" data-act="go" data-view="dressing">افتح غرفة اللبس</button></div>';
+        }
         // خطة الأسبوع
         h += '<div class="mod-card"><div class="mod-between"><div class="mod-h2" style="margin:0">خطة الأسبوع</div>' +
             '<span class="mod-chip ' + (state.slots > 0 ? 'gold' : 'red') + '">فاضل ' + bd(state.slots) + ' من 3</span></div>' +
@@ -1029,6 +1472,7 @@
         h += actRow('train', 'train', 'تدريب الفريق', state.flags.train ? 'اتعمل الأسبوع ده' : 'لياقة أو مهارة أو معنويات أو تحضير', true);
         h += actRow('scout', 'stadium', 'دراسة الخصم', state.scoutDone ? 'درست الخصم الأسبوع ده' : 'تقرير الخصم + أفضلية في الماتش', true);
         h += actRow('rest', 'heart', 'راحة', 'لياقة +18 لكل اللاعيبة', true);
+        h += actRow('dress', 'mic', 'غرفة اللبس', reqs.length || feuds.length ? 'فيه ' + bd(reqs.length + feuds.length) + ' مواضيع مفتوحة' : 'تكلم مع اللاعيبة وحل الخلافات', false);
         h += actRow('market', 'money', 'سوق الانتقالات', 'بيع وشرا في حدود الميزانية', true);
         if (examReady()) h += actRow('exam', 'brain', 'امتحان ' + LICENSES[state.dip.level + 1], '3 أسئلة — لو نجحت بتاخد الرخصة', true);
         h += '<button class="mod-btn ghost" data-act="go" data-view="diploma" style="margin-top:4px">' + ico('brain') + ' الدبلومة: ' + LICENSES[state.dip.level] + '</button>';
@@ -1045,12 +1489,17 @@
             '<div class="mod-bar" style="height:7px"><i style="width:' + pct(state.fans) + '%"></i></div>' +
             '<div class="mod-between" style="margin:12px 0 6px"><span class="mod-h3" style="margin:0">لياقة الفريق</span><span class="mod-chip">' + pc(fitAvg) + '</span></div>' +
             '<div class="mod-bar' + (fitAvg < 60 ? ' red' : '') + '" style="height:7px"><i style="width:' + pct(fitAvg) + '%"></i></div>' +
+            '<div class="mod-between" style="margin:12px 0 6px"><span class="mod-h3" style="margin:0">غرفة اللبس</span><span class="mod-chip ' + (state.dressing < 35 ? 'red' : state.dressing > 65 ? 'green' : '') + '">' + pc(state.dressing) + '</span></div>' +
+            '<div class="mod-bar' + (state.dressing < 35 ? ' red' : '') + '" style="height:7px"><i style="width:' + pct(state.dressing) + '%"></i></div>' +
+            '<div class="mod-between" style="margin:12px 0 6px"><span class="mod-h3" style="margin:0">سمعتك كمدرب</span><span class="mod-chip gold">' + pc(state.rep) + '</span></div>' +
+            '<div class="mod-bar" style="height:7px"><i style="width:' + pct(state.rep) + '%"></i></div>' +
             '<div class="mod-note">الهدف: ' + esc(clubById(state.clubId).ambition) + ' · ' + (state.tier === 1 ? 'الممتاز' : 'القسم الثاني') + '</div></div>';
         h += '<div class="mod-grid">' +
             tile('squad', 'squad', 'التشكيلة', '11 لاعب وتكتيك') +
             tile('table', 'table', 'الترتيب', 'المركز ' + mr.pos) +
             tile('scorers', 'target', 'الهدافين', 'أحسن هدافين') +
             tile('fixtures', 'calendar', 'الجدول', 'كل الجولات') +
+            tile('dressing', 'heart', 'غرفة اللبس', 'الخلافات والزعلانين') +
             (state.jobOffer ? tile('job', 'stadium', 'عرض تدريب', clubName(state.jobOffer.clubId)) : '') +
             '</div>';
         if (state.news.length) {
@@ -1190,6 +1639,19 @@
                 '<button class="mod-btn small" data-act="buy" data-id="' + p.id + '"' + (can ? '' : ' disabled') + '>اشتري</button></div>';
         });
         h += '</div></div>';
+        var moves = (state.world && state.world.moves) || [];
+        h += '<div class="mod-card"><div class="mod-between"><div class="mod-h2" style="margin:0">السوق بين الأندية</div>' +
+            '<span class="mod-chip">' + bd(moves.length) + ' حركة</span></div>' +
+            '<div class="mod-note">الأندية بتشتري وتبيع بينها في نص الموسم وآخره — مش السوق شغال معاك بس. اللاعيبة اللي بتتنقل بتلاقيها في فرقها الجديدة.</div>' +
+            '<div class="mod-list">';
+        if (!moves.length) h += '<p class="mod-p">لسه مفيش حركة في السوق الموسم ده.</p>';
+        moves.slice(0, 14).forEach(function (m) {
+            h += '<div class="mod-li"><span class="nm"><b>' + esc(m.name) + '</b> <span>' + POS_AR[m.pos] + ' · ' + bd(m.rating) +
+                (m.kind === 'forced' ? ' · مشي لوحده' : '') + '</span></span>' +
+                '<span class="mod-note" style="margin:0">' + esc(clubLabel(m.from)) + ' ← ' + esc(clubLabel(m.to)) + '</span>' +
+                '<span class="mod-chip ' + (m.mine ? 'gold' : '') + '">' + bd(money(m.fee)) + '</span></div>';
+        });
+        h += '</div></div>';
         h += '<div class="mod-card"><div class="mod-between"><div class="mod-h2" style="margin:0">لاعيبتك</div>' +
             '<span class="mod-chip">' + bd(state.squad.length) + ' لاعب</span></div><div class="mod-list">';
         state.squad.slice().sort(function (a, b) { return b.rating - a.rating; }).forEach(function (p) {
@@ -1201,6 +1663,56 @@
                 '<button class="mod-btn small danger" data-act="sell" data-id="' + p.id + '"' + (can ? '' : ' disabled') + '>بيع ' + bd(money(sell)) + '</button></div>';
         });
         h += '</div></div>';
+        h += '<button class="mod-btn ghost" data-act="go" data-view="hub">رجوع</button>';
+        return h;
+    }
+
+    /* ================= غرفة اللبس ================= */
+    function dressSlot() {
+        if (state.flags.dress) return true;
+        if (state.slots <= 0) return false;
+        spendSlot('dress');
+        return true;
+    }
+    function viewDressing() {
+        var h = '<div class="mod-card"><div class="mod-between"><div class="mod-h2" style="margin:0">غرفة اللبس</div>' +
+            '<span class="mod-chip ' + (state.dressing < 35 ? 'red' : state.dressing > 65 ? 'green' : '') + '">' + pc(state.dressing) + '</span></div>' +
+            '<div class="mod-bar' + (state.dressing < 35 ? ' red' : '') + '" style="height:8px;margin-top:10px"><i style="width:' + pct(state.dressing) + '%"></i></div>' +
+            '<div class="mod-note">الكيمياء بتتحرك ناحية متوسط معنويات الفريق، والخلافات بتاكل منها كل أسبوع. لما تنزل، أحسن لاعيبتك بيلعبوا تحت مستواهم.</div>' +
+            '<div class="mod-fac"><span>سمعتك كمدرب</span><span class="v">' + pc(state.rep) + '</span></div>' +
+            '<div class="mod-fac"><span>وقت فاضل الأسبوع ده</span><span class="v">' + bd(state.slots) + ' من 3</span></div></div>';
+
+        var feuds = activeFeuds();
+        if (feuds.length) {
+            h += '<div class="mod-card"><div class="mod-h2">خلافات مفتوحة</div>';
+            feuds.forEach(function (f) {
+                var a = playerById(f.a), b = playerById(f.b);
+                if (!a || !b) return;
+                var inXI = state.lineup.indexOf(a.id) >= 0 && state.lineup.indexOf(b.id) >= 0;
+                h += '<div class="mod-card tight" style="background:#12281e;border-color:#2b5340">' +
+                    '<div class="mod-between"><b style="font-size:13.5px">' + esc(a.name) + ' × ' + esc(b.name) + '</b>' +
+                    '<span class="mod-chip red">مستوى ' + bd(f.lvl) + '</span></div>' +
+                    '<div class="mod-note">' + (inXI ? 'الاتنين أساسيين — الخلاف بينهم بيتأثر على الملعب.' : 'مش الاتنين أساسيين دلوقتي، بس غرفة اللبس حاسة بيه.') + '</div>' +
+                    '<button class="mod-btn small" style="width:100%;margin-top:8px" data-act="reconcile" data-a="' + a.id + '" data-b="' + b.id + '">جلسة مصالحة (وقت)</button></div>';
+            });
+            h += '</div>';
+        }
+
+        var unhappy = state.squad.slice().sort(function (a, b) { return a.morale - b.morale; }).slice(0, 6);
+        h += '<div class="mod-card"><div class="mod-h2">أقل اللاعيبة رضا</div><div class="mod-list">';
+        unhappy.forEach(function (p) {
+            var talked = p.talked === state.week;
+            h += '<div class="mod-li"><span class="nm"><b>' + esc(p.name) + '</b><span>' + POS_AR[p.pos] + ' · تقييم ' + bd(p.rating) +
+                ' · معنويات ' + bd(Math.round(p.morale)) + '%' + (p.req ? ' · طالب رحيل' : '') + '</span></span>' +
+                '<span class="fitz"><span class="mod-bar' + (p.morale < 40 ? ' red' : '') + '"><i style="width:' + pct(p.morale) + '%"></i></span></span>' +
+                '</div>' +
+                '<div class="mod-row" style="margin:0 0 10px">' +
+                '<button class="mod-btn small" style="flex:1" data-act="talk" data-id="' + p.id + '"' + (talked ? ' disabled' : '') + '>' + (talked ? 'اتكلمت معاه' : 'اتكلم معاه') + '</button>' +
+                '<button class="mod-btn small ghost" style="flex:1" data-act="promise-min" data-id="' + p.id + '"' + (talked ? ' disabled' : '') + '>وعده بفرصة</button>' +
+                '<button class="mod-btn small danger" style="flex:1" data-act="let-go" data-id="' + p.id + '">وافق يمشي</button>' +
+                '</div>';
+        });
+        h += '</div><div class="mod-note">الكلام والوعود بياكلوا وقت من أسبوعك. الوعود بتتحاسب بعد ماتشين — لو مجابتش نتيجة، اللاعب هيزعل أكتر.</div></div>';
         h += '<button class="mod-btn ghost" data-act="go" data-view="hub">رجوع</button>';
         return h;
     }
@@ -1321,7 +1833,8 @@
         h += '<div class="mod-comment" style="margin-bottom:14px"><div class="who">' + ico('mic') + ' صحفي</div><div class="txt">' + esc(q.q) + '</div></div>';
         if (press.chosen == null) {
             q.a.forEach(function (a, i) {
-                h += '<button class="mod-answer" data-act="answer" data-i="' + i + '">' + esc(a.t) + '</button>';
+                h += '<button class="mod-answer" data-act="answer" data-i="' + i + '">' + esc(a.t) +
+                    (a.n ? '<span class="mod-note" style="display:block;margin-top:4px">' + esc(a.n) + '</span>' : '') + '</button>';
             });
         } else {
             var a = q.a[press.chosen];
@@ -1368,7 +1881,9 @@
             
             '<h2 class="mod-h1" style="font-size:24px">الإدارة قررت تقيلك</h2>' +
             '<p class="mod-p">النتايج مكنتش على قد الطموح، ومجلس الإدارة قرر يمشي المدرب. ده جزء من الشغل… بس المرة الجاية هتعمل أحسن.</p>' +
-            '<button class="mod-btn primary" data-act="restart">ابدأ من جديد</button></div>';
+            (state.rep >= 42 ? '<div class="mod-note">سمعتك لسه بتفتح أبواب — فيه نادي في القسم الثاني مستعد ياخدك.</div>' +
+                '<button class="mod-btn primary" data-act="life-line">استلم فريق في القسم الثاني</button>' : '') +
+            '<button class="mod-btn ' + (state.rep >= 42 ? 'ghost' : 'primary') + '" data-act="restart">ابدأ من جديد</button></div>';
     }
     function viewJob() {
         if (!state.jobOffer) return viewHub();
@@ -1436,20 +1951,25 @@
     function viewEvent() {
         var ev = state.event;
         if (!ev) return viewHub();
-        var h = '<div class="mod-card mod-ev"><div class="lbl">حدث مفاجئ · الجولة ' + bd(state.week + 1) + '</div>' +
+        var h = '<div class="mod-card mod-ev"><div class="lbl">حدث · الجولة ' + bd(state.week + 1) + '</div>' +
             '<div class="mod-h2">' + esc(ev.title) + '</div>' +
             '<p class="mod-p" style="margin-bottom:12px">' + esc(ev.body) + '</p>';
-        if (ev.kind === 'trouble') {
-            h += '<button class="mod-choice" data-act="ev" data-c="0">اتكلم معاه وطمنه</button>' +
-                '<button class="mod-choice" data-act="ev" data-c="1">عاقبه: اتدرب مع الشباب</button>' +
-                '<button class="mod-choice" data-act="ev" data-c="2">وعده بفرصة في الماتش الجاي</button>';
-        } else if (ev.kind === 'quiz') {
-            ev.q.opts.forEach(function (o, i) { h += '<button class="mod-choice" data-act="ev" data-c="' + i + '">' + esc(o) + '</button>'; });
-        } else if (ev.kind === 'board') {
-            h += '<button class="mod-choice" data-act="ev" data-c="0">موافق، هجيب الـ4 نقط</button>' +
-                '<button class="mod-choice" data-act="ev" data-c="1">مش بوعد بحاجة مش في إيدي</button>';
-        } else if (ev.kind === 'press') {
-            ev.q.a.forEach(function (a, i) { h += '<button class="mod-choice" data-act="ev" data-c="' + i + '">' + esc(a.t) + '</button>'; });
+        if (ev.chosen == null) {
+            var noTime = state.slots <= 0;
+            ev.opts.forEach(function (o, i) {
+                var dis = (o.slot && noTime) ? ' disabled' : '';
+                h += '<button class="mod-choice" data-act="ev" data-c="' + i + '"' + dis + '>' + esc(o.t) +
+                    (o.slot ? ' <span class="mod-chip red">وقت</span>' : '') +
+                    '<span class="mod-note" style="display:block;margin-top:5px">' + esc(effLine(ev, o)) + (o.note ? ' — ' + esc(o.note) : '') + '</span></button>';
+            });
+            if (noTime && ev.opts.some(function (o) { return o.slot; })) {
+                h += '<div class="mod-note">مفيش وقت فاضل في أسبوعك، فالاختيار اللي محتاج وقت مش متاح.</div>';
+            }
+        } else {
+            var chosen = ev.opts[ev.chosen];
+            h += '<div class="mod-answer sel">' + esc(chosen.t) + '</div>' +
+                '<div class="mod-note">' + esc(ev.result || effLine(ev, chosen)) + '</div>' +
+                '<button class="mod-btn primary" data-act="ev-close">تمام</button>';
         }
         h += '</div>';
         return h;
@@ -1464,6 +1984,7 @@
         if (view === 'squad') return viewSquad();
         if (view === 'training') return viewTraining();
         if (view === 'transfers') return viewTransfers();
+        if (view === 'dressing') return viewDressing();
         if (view === 'table') return viewTable();
         if (view === 'scorers') return viewScorers();
         if (view === 'fixtures') return viewFixtures();
@@ -1536,11 +2057,11 @@
             if (tk === 'fit') { state.squad.forEach(function (p) { p.fit = clamp(p.fit + 14, 15, 100); p.morale = clamp(p.morale - 2, 10, 100); }); toast = 'جلسة بدنية خلصت — اللياقة اتحسنت'; }
             if (tk === 'skill') {
                 var cands = state.squad.slice().sort(function (a, b) { return a.rating - b.rating; }).slice(0, 3);
-                cands.forEach(function (p) { p.rating = clamp(p.rating + 1, 40, 95); });
+                cands.forEach(function (p) { p.rating = clamp(p.rating + 1, 40, 95); p.morale = clamp(p.morale - 2, 10, 100); });
                 toast = 'تدريب فني: ' + cands.map(function (p) { return p.name.split(' ')[0]; }).join('، ') + ' زادوا نقطة';
             }
             if (tk === 'morale') { state.squad.forEach(function (p) { p.morale = clamp(p.morale + 12, 10, 100); }); toast = 'غرفة اللبس اتظبطت — المعنويات عالية'; }
-            if (tk === 'tactic') { state.tacticBonus = 6; toast = 'حضّرنا الخصم — بونص في الماتش الجاي'; }
+            if (tk === 'tactic') { state.tacticBonus = 6; state.squad.forEach(function (p) { p.morale = clamp(p.morale - 1, 10, 100); }); toast = 'حضّرنا الخصم — بونص في الماتش الجاي (اللاعيبة زهقت شوية من التحليل)'; }
             state.trained = true;
             news('' + toast);
             save(); go('hub'); return;
@@ -1554,6 +2075,7 @@
             state.budget -= mk.price;
             state.squad.push({ id: mk.id, name: mk.name, pos: mk.pos, rating: mk.rating, age: mk.age, fit: 95, morale: 72, inj: 0 });
             state.bought.push(mk.id);
+            recordMove({ playerId: mk.id, name: mk.name, pos: mk.pos, rating: mk.rating, from: 'free', to: state.clubId, fee: mk.price, kind: 'buy', mine: true });
             news('اشتريت ' + mk.name + ' بـ ' + money(mk.price) + ' ج.م');
             if (state.lineup.length < 11) autoLineup();
             save(); toast = 'اتعاقدت مع ' + mk.name; render(); return;
@@ -1564,11 +2086,10 @@
             if (!pl) return;
             if (state.squad.length <= 14) { toast = 'مينفعش تقل عن 14 لاعب'; render(); return; }
             var price = Math.round(valueOf(pl) * 0.8 / 50000) * 50000;
-            state.squad = state.squad.filter(function (p) { return p.id !== sid; });
-            state.lineup = state.lineup.filter(function (x) { return x !== sid; });
-            state.budget += price;
-            news('بعت ' + pl.name + ' بـ ' + money(price) + ' ج.م');
-            if (state.lineup.length < 11) autoLineup();
+            var bidders = CLUBS.filter(function (c) { return c.id !== state.clubId; });
+            var bidder = bidders[Math.floor(rng(hashStr('bd|' + state.seed + '|' + sid + '|' + state.week))() * bidders.length)];
+            sellToClub(pl, bidder.id, price, 'sold');
+            news('بعت ' + pl.name + ' لـ' + clubName(bidder.id) + ' بـ ' + money(price) + ' ج.م');
             save(); toast = 'بعت ' + pl.name + ' و' + money(price) + ' دخلت الميزانية'; render(); return;
         }
         if (act === 'accept-offer') {
@@ -1577,12 +2098,9 @@
             if (!off) return;
             var op = playerById(off.playerId);
             if (!op) { state.offersIn = state.offersIn.filter(function (o) { return o.id !== oid; }); save(); render(); return; }
-            state.squad = state.squad.filter(function (p) { return p.id !== off.playerId; });
-            state.lineup = state.lineup.filter(function (x) { return x !== off.playerId; });
-            state.budget += off.price;
             state.offersIn = state.offersIn.filter(function (o) { return o.id !== oid; });
+            sellToClub(op, off.clubId, off.price, 'offer');
             news('قبلت عرض ' + clubName(off.clubId) + ' لبيع ' + op.name + ' بـ ' + money(off.price));
-            if (state.lineup.length < 11) autoLineup();
             save(); toast = 'بعت ' + op.name + ' بـ ' + money(off.price); render(); return;
         }
         if (act === 'reject-offer') {
@@ -1633,6 +2151,7 @@
                 save(); toast = 'راحة — اللياقة اتحسنت'; go('hub'); return;
             }
             if (kind === 'market') { if (!spendSlot('market')) return; save(); go('transfers'); return; }
+            if (kind === 'dress') { save(); go('dressing'); return; }
             if (kind === 'exam') {
                 if (!spendSlot('exam')) return;
                 state.exam = buildExam();
@@ -1673,33 +2192,95 @@
         if (act === 'exam-close') { state.exam = null; save(); go('hub'); return; }
         if (act === 'ev') {
             var ev = state.event;
-            if (!ev) return;
+            if (!ev || ev.chosen != null) return;
             var c = parseInt(btn.getAttribute('data-c'), 10);
-            var msg = '';
-            if (ev.kind === 'trouble') {
-                var tp = playerById(ev.playerId);
-                if (c === 0) { if (tp) tp.morale = clamp(tp.morale + 18, 10, 100); state.squad.forEach(function (p) { p.morale = clamp(p.morale + 4, 10, 100); }); msg = 'اللاعب ارتاح، وغرفة اللبس هديت'; }
-                if (c === 1) { if (tp) tp.morale = clamp(tp.morale - 20, 10, 100); state.squad.forEach(function (p) { p.morale = clamp(p.morale - 4, 10, 100); }); state.board = clamp(state.board + 5, 0, 100); msg = 'عاقبته — الإدارة عاجبها الحزم'; }
-                if (c === 2) { if (tp && !tp.inj) { state.lineup = state.lineup.filter(function (x) { return x !== tp.id; }); if (state.lineup.length >= 11) state.lineup.pop(); state.lineup.push(tp.id); } if (tp) tp.morale = clamp(tp.morale + 10, 10, 100); state.board = clamp(state.board - 3, 0, 100); msg = 'وعدته بفرصة، وحطيته في التشكيلة'; }
-            } else if (ev.kind === 'quiz') {
-                if (c === ev.q.ok) { state.dip.knowledge = Math.min(100, state.dip.knowledge + 10); msg = 'إجابة صح — +10 معرفة'; }
-                else { state.dip.knowledge = Math.max(0, state.dip.knowledge - 6); msg = 'إجابة غلط — المعرفة نزلت شوية'; }
-            } else if (ev.kind === 'board') {
-                if (c === 0) { state.board = clamp(state.board + 6, 0, 100); state.fans = clamp(state.fans + 4, 0, 100); state.squad.forEach(function (p) { p.morale = clamp(p.morale - 3, 10, 100); }); msg = 'وعدت الإدارة، والضغط زاد'; }
-                else { state.board = clamp(state.board - 5, 0, 100); state.fans = clamp(state.fans - 2, 0, 100); state.squad.forEach(function (p) { p.morale = clamp(p.morale + 2, 10, 100); }); msg = 'مش وعدت بحاجة، واللاعيبة مرتاحة'; }
-            } else if (ev.kind === 'press') {
-                var a = ev.q.a[c];
-                if (a) {
-                    state.fans = clamp(state.fans + (a.e.fans > 0 ? Math.round(a.e.fans * (1 - state.fans / 150)) : a.e.fans), 0, 100);
-                    state.board = clamp(state.board + (a.e.board > 0 ? Math.round(a.e.board * (1 - state.board / 150)) : a.e.board), 0, 100);
-                    state.squad.forEach(function (p) { p.morale = clamp(p.morale + a.e.morale, 10, 100); });
-                    speak(a.t);
-                }
-                msg = 'خلصت المؤتمر الطارئ';
+            var opt = ev.opts[c];
+            if (!opt) return;
+            if (opt.slot && !spendSlot('meeting')) { toast = 'مفيش وقت فاضل في أسبوعك'; render(); return; }
+            var e = opt.eff || {};
+            var pa = ev.aId ? playerById(ev.aId) : null;
+            var pb = ev.bId ? playerById(ev.bId) : null;
+            if (pa && e.a) pa.morale = clamp(pa.morale + e.a, 10, 100);
+            if (pb && e.b) pb.morale = clamp(pb.morale + e.b, 10, 100);
+            if (e.squad) state.squad.forEach(function (p) { p.morale = clamp(p.morale + e.squad, 10, 100); });
+            if (e.dressing) state.dressing = clamp(state.dressing + e.dressing, 0, 100);
+            if (e.board) state.board = clamp(state.board + e.board, 0, 100);
+            if (e.fans) state.fans = clamp(state.fans + e.fans, 0, 100);
+            if (e.rep) state.rep = clamp(state.rep + e.rep, 0, 100);
+            if (opt.promise === 'title') { state.titlePromise = true; news('وعدت الجمهور باللقب — الحساب آخر الموسم'); }
+            if (e.budget) state.budget = Math.max(0, state.budget + e.budget);
+            if (opt.feud === 'clear') clearFeud(ev.aId, ev.bId);
+            if (opt.feud === 'escalate') startFeud(ev.aId, ev.bId, 2);
+            if (opt.promise === 'points4') { addPromise('points', { need: 4 }); }
+            if (opt.promise === 'points6') {
+                addPromise('points', { need: 6 });
+                var lastP = state.promises[state.promises.length - 1];
+                lastP.good = 14; lastP.bad = 16; lastP.repGood = 6; lastP.repBad = 6;
             }
-            news(msg);
-            state.event = null;
-            save(); toast = msg; go('hub'); return;
+            if (opt.promise === 'minutes') addPromise('minutes', { pid: ev.aId });
+            if (opt.promise === 'win') {
+                addPromise('win');
+                var lastW = state.promises[state.promises.length - 1];
+                lastW.good = 4; lastW.bad = 6; lastW.fans = 12;
+            }
+            if (opt.leave) sellForced(pa);
+            ev.chosen = c;
+            ev.result = effLine(ev, opt) + (opt.note ? ' — ' + opt.note : '');
+            news(ev.title + ': ' + opt.t);
+            save(); render(); return;
+        }
+        if (act === 'ev-close') { state.event = null; save(); toast = ''; go('hub'); return; }
+        if (act === 'talk') {
+            var tp = playerById(btn.getAttribute('data-id'));
+            if (!tp) return;
+            if (!dressSlot()) { toast = 'مفيش وقت فاضل في أسبوعك'; render(); return; }
+            tp.morale = clamp(tp.morale + 14, 10, 100);
+            tp.talked = state.week;
+            state.dressing = clamp(state.dressing + 3, 0, 100);
+            state.rep = clamp(state.rep + 1, 0, 100);
+            news('قعدت مع ' + tp.name + ' — معنوياته اتحسنت');
+            save(); toast = 'الكلام مع ' + tp.name.split(' ')[0] + ' فرق'; render(); return;
+        }
+        if (act === 'promise-min') {
+            var pp = playerById(btn.getAttribute('data-id'));
+            if (!pp) return;
+            if (!dressSlot()) { toast = 'مفيش وقت فاضل في أسبوعك'; render(); return; }
+            pp.morale = clamp(pp.morale + 18, 10, 100);
+            pp.talked = state.week;
+            addPromise('minutes', { pid: pp.id });
+            news('وعدت ' + pp.name + ' إنه يبدأ الماتشين الجايين');
+            save(); toast = 'وعدته بفرصة — لو مجابتش نتيجة، هيزعل أكتر'; render(); return;
+        }
+        if (act === 'let-go') {
+            var lp = playerById(btn.getAttribute('data-id'));
+            if (!lp) return;
+            if (state.squad.length <= 15) { toast = 'الفريق مش ناقص كده — مينفعش يقل عن 16'; render(); return; }
+            sellForced(lp);
+            state.dressing = clamp(state.dressing - 3, 0, 100);
+            save(); toast = 'وافقت يمشي'; render(); return;
+        }
+        if (act === 'reconcile') {
+            var ra = btn.getAttribute('data-a'), rb = btn.getAttribute('data-b');
+            if (!dressSlot()) { toast = 'مفيش وقت فاضل في أسبوعك'; render(); return; }
+            var p1 = playerById(ra), p2 = playerById(rb);
+            if (p1) p1.morale = clamp(p1.morale + 8, 10, 100);
+            if (p2) p2.morale = clamp(p2.morale + 8, 10, 100);
+            clearFeud(ra, rb);
+            state.dressing = clamp(state.dressing + 8, 0, 100);
+            state.board = clamp(state.board - 2, 0, 100);
+            news('جلسة مصالحة بين ' + (p1 ? p1.name : 'لاعب') + ' و' + (p2 ? p2.name : 'لاعب') + ' — الخلاف اتقفل');
+            save(); toast = 'الخلاف اتقفل'; render(); return;
+        }
+        if (act === 'life-line') {
+            var keepRep = state.rep, keepDip = state.dip;
+            var weak = CLUBS.filter(function (c) { return c.tier === 2; }).sort(function (a, b) { return a.str - b.str; })[0];
+            state = newState(weak.id, '');
+            state.rep = clamp(keepRep - 6, 0, 100);
+            state.dip = keepDip;
+            state.board = 55; state.fans = 50; state.dressing = 52;
+            fixturesCache = null;
+            view = 'hub'; toast = 'بدأت من جديد في ' + clubName(weak.id) + ' — سمعتك اتأثرت بس لسه في فرصة.';
+            save(); render(); return;
         }
         if (act === 'play') { startMatch(); return; }
         if (act === 'press') { startPress(); return; }
@@ -1707,9 +2288,13 @@
             var ai = parseInt(btn.getAttribute('data-i'), 10);
             var q = press.qs[press.i];
             var a = q.a[ai];
-            state.fans = clamp(state.fans + (a.e.fans > 0 ? Math.round(a.e.fans * (1 - state.fans / 150)) : a.e.fans), 0, 100);
-            state.board = clamp(state.board + (a.e.board > 0 ? Math.round(a.e.board * (1 - state.board / 150)) : a.e.board), 0, 100);
-            state.squad.forEach(function (p) { p.morale = clamp(p.morale + a.e.morale, 10, 100); });
+            var ea = a.e || {};
+            var ef = ea.fans || 0, eb = ea.board || 0, em = ea.morale || 0;
+            state.fans = clamp(state.fans + (ef > 0 ? Math.round(ef * (1 - state.fans / 150)) : ef), 0, 100);
+            state.board = clamp(state.board + (eb > 0 ? Math.round(eb * (1 - state.board / 150)) : eb), 0, 100);
+            state.squad.forEach(function (p) { p.morale = clamp(p.morale + em, 10, 100); });
+            if (ea.rep) state.rep = clamp(state.rep + ea.rep, 0, 100);
+            if (ea.promise === 'title') { state.titlePromise = true; news('وعدت الجمهور باللقب في مؤتمر — الحساب آخر الموسم'); }
             press.chosen = ai;
             save(); render();
             speak(a.t);
@@ -1733,7 +2318,10 @@
         if (act === 'new-season') { newSeason(); return; }
         if (act === 'take-job') {
             var jid = state.jobOffer.clubId;
+            var carryRep = state.rep, carryDip = state.dip;
             state = newState(jid, '');
+            state.rep = carryRep;
+            state.dip = carryDip;
             fixturesCache = null;
             view = 'hub'; toast = 'استلمت ' + clubName(jid) + ' — موسم جديد من الأول.';
             save(); render();
@@ -1817,8 +2405,30 @@
         });
         fixturesCache = null;
         autoLineup();
-        if (promoted) { state.budget += 25000000; state.board = clamp(state.board + 12, 10, 100); news('صعدت للممتاز! ميزانية أكبر ومنافسين أقوى'); }
-        if (relegated) { state.budget = Math.round(state.budget * 0.7); state.board = clamp(state.board - 10, 10, 100); news('هبطت للقسم الثاني — لازم ترجع تاني'); }
+        if (promoted) { state.budget += 25000000; state.board = clamp(state.board + 12, 10, 100); state.rep = clamp(state.rep + 8, 0, 100); news('صعدت للممتاز! ميزانية أكبر ومنافسين أقوى'); }
+        if (relegated) { state.budget = Math.round(state.budget * 0.7); state.board = clamp(state.board - 10, 10, 100); state.rep = clamp(state.rep - 5, 0, 100); news('هبطت للقسم الثاني — لازم ترجع تاني'); }
+        if (mr.pos === 1 && state.tier === 1) { state.rep = clamp(state.rep + 12, 0, 100); news('بطل الدوري! سمعتك كمدرب بقت حاجة تانية'); }
+        // سوق الصيف بين الأندية + اللي زعلانين بيمشوا
+        worldReady();
+        CLUBS.forEach(function (c) {
+            if (c.id === state.clubId) return;
+            state.world.cash[c.id] = Math.round(c.budget * 1.2);
+        });
+        var deals = runWorldWindow('summer');
+        var left = closeMarket('summer');
+        if (deals) news('سوق الصيف: ' + deals + ' انتقال بين الأندية التانية');
+        if (left) news('في لاعيبة مشيت من غير ما تحل وضعها قبل ما السوق يقفل');
+        state.rep = clamp(state.rep + (mr.pos <= (AMBITION_TARGET[clubById(state.clubId).ambition] || 6) ? 4 : -3), 0, 100);
+        var oldTier = promoted ? 2 : relegated ? 1 : state.tier;
+        if (state.titlePromise) {
+            state.titlePromise = false;
+            if (mr.pos === 1 && oldTier === 1) { state.rep = clamp(state.rep + 10, 0, 100); state.board = clamp(state.board + 10, 10, 100); news('وعدت باللقب وجبته — كلامك بقى له وزن'); }
+            else { state.rep = clamp(state.rep - 6, 0, 100); state.board = clamp(state.board - 10, 10, 100); state.fans = clamp(state.fans - 8, 0, 100); news('وعدت باللقب ومجبتوش — الجمهور فاكره'); }
+        }
+        state.promises = [];
+        state.feuds.forEach(function (f) { f.lvl = Math.max(0, f.lvl - 1); });
+        state.feuds = state.feuds.filter(function (f) { return f.lvl > 0; });
+        maybeJobOffer(mr.pos, rows.length);
         resetWeek();
         news('موسم ' + state.season + ' بدأ. ميزانيتك ' + money(state.budget) + ' ج.م');
         view = 'hub'; toast = 'موسم جديد بدأ — بالتوفيق يا كابتن';
@@ -1846,11 +2456,7 @@
             state = st;
             state.lineup = (state.lineup || []).filter(function (id) { return !!playerByIdIn(state, id); });
             if (state.lineup.length !== 11) autoLineup(state);
-            if (!state.flags) state.flags = {};
-            if (!state.dip) state.dip = { level: 0, lectures: 0, knowledge: 0 };
-            if (state.slots == null) state.slots = 3;
-            if (!state.tier) state.tier = clubById(state.clubId).tier || 2;
-            if (!state.scout) state.scout = makeScoutFor(state);
+            normalizeState(state);
             view = state.sacked ? 'sacked' : state.done ? 'season'
                 : state.exam ? 'exam' : state.event ? 'event'
                     : (state.results[state.week] && !state.pressDone) ? 'result' : 'hub';
@@ -1859,6 +2465,32 @@
             view = 'start';
         }
         render();
+    }
+    /* التوافق مع الحفظ القديم: أي حقل جديد بيتولد لو مش موجود */
+    function normalizeState(st) {
+        if (!st.flags) st.flags = {};
+        if (!st.dip) st.dip = { level: 0, lectures: 0, knowledge: 0 };
+        if (st.slots == null) st.slots = 3;
+        if (!st.tier) st.tier = clubById(st.clubId).tier || 2;
+        if (st.dressing == null) st.dressing = 60;
+        if (st.rep == null) st.rep = 48;
+        if (!st.feuds) st.feuds = [];
+        if (!st.promises) st.promises = [];
+        if (st.titlePromise == null) st.titlePromise = false;
+        if (!st.news) st.news = [];
+        if (!st.results) st.results = {};
+        if (!st.tally) st.tally = {};
+        if (!st.offersIn) st.offersIn = [];
+        if (!st.bought) st.bought = [];
+        (st.squad || []).forEach(function (p) {
+            if (p.unhappy == null) p.unhappy = 0;
+            if (p.req == null) p.req = false;
+            if (p.starts == null) p.starts = 0;
+        });
+        if (!st.world || !st.world.rosters) st.world = initWorld(st);
+        if (!st.scout) st.scout = makeScoutFor(st);
+        st.v = 2;
+        return st;
     }
     function playerByIdIn(st, id) { for (var i = 0; i < st.squad.length; i++) if (st.squad[i].id === id) return st.squad[i]; return null; }
     function unmount() {
@@ -1880,10 +2512,10 @@
         }
     });
 
-    window.Modarreb = { mount: mount, unmount: unmount, version: 1 };
+    window.Modarreb = { mount: mount, unmount: unmount, version: 1, getState: function () { return state; } };
 })();
 
 </script>
 <script>window.Modarreb.mount(document.getElementById('root'), null);</script>
 </body>
-            </html>
+        </html>
