@@ -975,7 +975,7 @@
         var off = done || state.slots <= 0;
         return '<button class="mod-act' + (done ? ' done' : '') + '" data-act="week" data-kind="' + kind + '"' + (off ? ' disabled' : '') + '>' +
             '<span class="ic">' + ico(icon) + '</span>' +
-            '<span class="tx"><b>' + title + '</b><span>' + esc(sub) + '</span></span>' +
+            '<span class="tx"><b>' + title + '</b><span>' + sub + '</span></span>' +
             '<span class="cost' + (cost ? '' : ' free') + '">' + (done ? 'خلص' : cost ? 'وقت' : 'ببلاش') + '</span></button>';
     }
     function viewHub() {
@@ -1006,7 +1006,7 @@
                 '<div class="mod-fixture"><span class="t">' + esc(clubName(nf.home)) + '</span><span class="vs">×</span><span class="t">' + esc(clubName(nf.away)) + '</span></div>' +
                 '<div class="mod-note" style="text-align:center;margin:2px 0 10px">قوة الخصم ' + bd(clubById(nf.isHome ? nf.away : nf.home).str) + ' · قوة فريقي ' + bd(Math.round(teamStrength().avgRating)) + '</div>';
             if (sc) {
-                h += '<div class="mod-fac"><span>أسلوب الخصم</span><span class="v">' + esc(sc.style) + ' · ' + esc(sc.formation) + '</span></div>' +
+                h += '<div class="mod-fac"><span>أسلوب الخصم</span><span class="v">' + esc(sc.style) + ' · ' + bd(sc.formation) + '</span></div>' +
                     '<div class="mod-fac"><span>أخطر لاعب عندهم</span><span class="v">' + esc(sc.keyName) + ' (' + bd(sc.keyRating) + ')</span></div>';
                 if (state.scoutDone) {
                     h += '<div class="mod-fac"><span>نقطة الضعف</span><span class="v plus" style="max-width:62%;text-align:left">' + esc(sc.weakness.t) + '</span></div>' +
@@ -1297,9 +1297,9 @@
         h += '<div class="mod-md"><div class="mod-md-title"><span>' + esc(clubName(mine.away)) + '</span></div>' +
             (gl.a.length ? gl.a.map(function (n) { return '<div class="mod-li"><span class="nm"><b>' + ico('ball') + ' ' + esc(n) + '</b></span></div>'; }).join('') : '<div class="mod-li"><span class="nm mod-muted">مفيش أهداف</span></div>') + '</div>';
         var hp = mine.home === state.clubId ? st.poss : 100 - st.poss;
-        h += '<div class="mod-li"><span class="nm">الاستحواذ</span><b>' + bd(hp) + '% - ' + bd(100 - hp) + '%</b></div>' +
-            '<div class="mod-li"><span class="nm">التسديدات</span><b>' + bd(mine.home === state.clubId ? st.shotsH : st.shotsA) + ' - ' + bd(mine.home === state.clubId ? st.shotsA : st.shotsH) + '</b></div>' +
-            '<div class="mod-li"><span class="nm">على المرمى</span><b>' + bd(mine.home === state.clubId ? st.onH : st.onA) + ' - ' + bd(mine.home === state.clubId ? st.onA : st.onH) + '</b></div>';
+        h += '<div class="mod-li"><span class="nm">الاستحواذ</span><b>فريقي ' + pc(hp) + ' · الخصم ' + pc(100 - hp) + '</b></div>' +
+            '<div class="mod-li"><span class="nm">التسديدات</span><b>فريقي ' + bd(mine.home === state.clubId ? st.shotsH : st.shotsA) + ' · الخصم ' + bd(mine.home === state.clubId ? st.shotsA : st.shotsH) + '</b></div>' +
+            '<div class="mod-li"><span class="nm">على المرمى</span><b>فريقي ' + bd(mine.home === state.clubId ? st.onH : st.onA) + ' · الخصم ' + bd(mine.home === state.clubId ? st.onA : st.onH) + '</b></div>';
         h += '<div class="mod-comment"><div class="who">' + ico('mic') + ' المعلّق</div><div class="txt" id="comment-text">' + esc(state.last.comment) + '</div></div>';
         var round = fixtures()[mine.md] || [], allres = state.results[mine.md] || [];
         h += '<div class="mod-md"><div class="mod-md-title"><span>باقي نتايج الجولة</span></div>' + round.map(function (m, i) {
@@ -1886,4 +1886,4 @@
 </script>
 <script>window.Modarreb.mount(document.getElementById('root'), null);</script>
 </body>
-</html>
+            </html>
