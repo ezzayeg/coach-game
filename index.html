@@ -1384,7 +1384,7 @@
     function stopSpeech() { try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { } }
 
     /* ================= صوت المعلّق: مقاطع مسجّلة بتشتغل ورا بعض ================= */
-    var VOICE = { dir: 'voice/', keys: null, data: null, cur: null, seq: 0 };
+    var VOICE = { dir: 'voice/', keys: null, data: null, cur: null, seq: 0, unlocked: false };
     function loadVoiceKeys() {
         try {
             if (!window.fetch) { loadVoiceData(); return; }
@@ -1414,21 +1414,33 @@
     }
     function hasVoice(k) { return !!((VOICE.keys && VOICE.keys[k]) || (VOICE.data && VOICE.data[k])); }
     function voiceSrc(k) { return (VOICE.data && VOICE.data[k]) ? VOICE.data[k] : (VOICE.dir + k + '.mp3'); }
+    /* المتصفح بيمنع الصوت قبل أول لمسة: بنفتح القفل عند أول تفاعل */
+    function unlockAudio() {
+        if (VOICE.unlocked) return;
+        VOICE.unlocked = true;
+        try {
+            var a = new Audio('data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4LjI5LjEwMAAAAAAAAAAAAAAA//tQxAADB8AhSmxhIIEVCSiAAACkVFRVJLRVIAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');
+            a.volume = 0;
+            var p = a.play();
+            if (p && p.then) p.then(function () { try { a.pause(); } catch (e) { } }).catch(function () { });
+        } catch (e) { }
+    }
     function stopAudio() {
         try { if (VOICE.cur) { VOICE.cur.pause(); VOICE.cur = null; } } catch (e) { }
         VOICE.seq++;
     }
     /* seq: [{k:'club_ahly'}, {k:'num_2'}] — لو مفيش مقاطع، بيرجع لـspeechSynthesis بالنص الكامل */
-    function playSeq(seq, fallbackText) {
-        if (!state || state.muted) return;
+    function playSeq(seq, fallbackText, onDone) {
+        var done = function () { if (typeof onDone === 'function') onDone(); };
+        if (!state || state.muted) { done(); return; }
         stopSpeech();
         var items = (seq || []).filter(function (it) { return it && hasVoice(it.k); });
-        if (!items.length) { if (fallbackText) speak(fallbackText); return; }
+        if (!items.length) { if (fallbackText) speak(fallbackText); done(); return; }
         stopAudio();
         var my = ++VOICE.seq, i = 0;
         function next() {
-            if (my !== VOICE.seq) return;
-            if (i >= items.length) { VOICE.cur = null; return; }
+            if (my !== VOICE.seq) { done(); return; }
+            if (i >= items.length) { VOICE.cur = null; done(); return; }
             var it = items[i++];
             try {
                 var a = new Audio(voiceSrc(it.k));
@@ -1675,8 +1687,7 @@
                 state.news.slice(0, 6).map(function (n) { return '<div class="mod-li"><span class="nm">' + esc(n.txt) + '</span></div>'; }).join('') +
                 '</div></div>';
         }
-        h += '<div class="mod-card tight">' + voiceNote() +
-            '<button class="mod-btn ghost small" style="width:100%;margin-top:6px" data-act="test-voice">جرّب صوت المعلّق</button></div>';
+        h += '<div class="mod-card tight">' + voiceNote() + '</div>';
         return h;
     }
 
@@ -2196,6 +2207,7 @@
     function go(v) { view = v; toast = ''; render(); }
 
     function onClick(e) {
+        unlockAudio();
         var btn = e.target.closest ? e.target.closest('[data-act]') : null;
         if (!btn || !host.contains(btn)) return;
         var act = btn.getAttribute('data-act');
@@ -2206,7 +2218,6 @@
             if (!state.muted) playSeq([{ k: 'ui_voice_on' }], 'الصوت شغال. أنا المعلّق بتاعك.');
             return;
         }
-        if (act === 'test-voice') { playSeq([{ k: 'ui_goal' }], 'جووول! يا جماعة ده هدف عالمي، والملعب بقى حاجة تانية خالص'); return; }
         if (act === 'pick') {
             var id = btn.getAttribute('data-id');
             state = newState(id, '');
@@ -2590,19 +2601,38 @@
         if (!nf) { toast = 'مفيش ماتش متاح'; render(); return; }
         live = {
             home: nf.home, away: nf.away, index: nf.index, md: state.week,
-            min: 0, hg: 0, ag: 0, events: [], tempo: 1, timer: null, outId: null
+            min: 0, hg: 0, ag: 0, events: [], tempo: 1, timer: null, outId: null, paused: false
         };
         view = 'match'; render();
+        pauseMatch([{ k: 'match_start' }], 'الماتش بدأ', 2600);
         var step = Math.max(50, Math.round(MATCH_SECONDS * 1000 / 90));
         if (live.timer) clearInterval(live.timer);
         live.timer = setInterval(tickMatch, step);
     }
     function tickMatch() {
-        if (!live) return;
+        if (!live || live.paused) return;
         live.min++;
         if (live.min > 90) { endMatch(); return; }
+        if (live.min === 45) {
+            if (view === 'match') render();
+            pauseMatch([{ k: 'half_time' }], 'نهاية الشوط الأول', 2600);
+            return;
+        }
         simMinute(live.min);
         if (view === 'match') render();
+    }
+    /* الساعة تقف، المعلّق يقول جملته، وبعدها ترجع تكمل */
+    function pauseMatch(seq, text, maxMs) {
+        if (!live) return;
+        live.paused = true;
+        var resumed = false;
+        var resume = function () {
+            if (resumed) return;
+            resumed = true;
+            if (live) { live.paused = false; if (view === 'match') render(); }
+        };
+        playSeq(seq, text, resume);
+        setTimeout(resume, maxMs || 6000);
     }
     function simMinute(min) {
         var myHome = live.home === state.clubId;
@@ -2620,15 +2650,33 @@
         }
         if (Math.random() < lamH) liveGoal('h', min);
         if (Math.random() < lamA) liveGoal('a', min);
+        if (!live.paused && Math.random() < 0.022) liveCard(min);
     }
     function liveGoal(side, min) {
         var clubId = side === 'h' ? live.home : live.away;
         var idx = side === 'h' ? live.hg : live.ag;
         var pid = pickScorer(clubId, live.md, live.index, side, idx);
         if (side === 'h') live.hg++; else live.ag++;
-        live.events.push({ min: min, side: side, name: nameOfPlayerId(pid), pid: pid, club: clubId });
+        var nm = nameOfPlayerId(pid);
+        live.events.push({ min: min, type: 'goal', side: side, name: nm, pid: pid, club: clubId });
         state.tally[pid] = (state.tally[pid] || 0) + 1;
-        if (clubId === state.clubId) { playSeq([{ k: 'ui_goal' }].concat(nameKeys(nameOfPlayerId(pid))), 'جووول! ' + nameOfPlayerId(pid)); }
+        var mine = clubId === state.clubId;
+        var seq = mine ? [{ k: 'ui_goal' }].concat(nameKeys(nm)) : [{ k: 'goal_against' }, { k: clubKey(clubId) }].concat(nameKeys(nm));
+        pauseMatch(seq, (mine ? 'جووول! ' : 'هدف للخصم… ') + nm, 5200);
+    }
+    function liveCard(min) {
+        var side = Math.random() < 0.5 ? 'h' : 'a';
+        var clubId = side === 'h' ? live.home : live.away;
+        var sq = squadFor(clubId).filter(function (p) { return p.pos !== 'GK'; });
+        if (!sq.length) return;
+        var p = sq[Math.floor(Math.random() * sq.length)];
+        var red = Math.random() < 0.12;
+        live.events.push({ min: min, type: red ? 'red' : 'yellow', side: side, name: p.name, pid: p.id, club: clubId });
+        if (red && clubId === state.clubId) {
+            state.lineup = state.lineup.filter(function (x) { return x !== p.id; });
+            sanitizeLineup();
+        }
+        pauseMatch([{ k: red ? 'card_red' : 'card_yellow' }], (red ? 'طرد! ' : 'إنذار لـ') + p.name, 3200);
     }
     function endMatch() {
         if (live.timer) clearInterval(live.timer);
@@ -2656,7 +2704,8 @@
         state.last = { home: live.home, away: live.away, hg: live.hg, ag: live.ag, md: live.md, index: live.index, comment: comment, goals: goals };
         state.pressDone = false;
         var seq = [{ k: 'ui_final' }, { k: clubKey(live.home) }, { k: numKey(live.hg) },
-            { k: clubKey(live.away) }, { k: numKey(live.ag) }];
+            { k: clubKey(live.away) }, { k: numKey(live.ag) },
+            { k: 'res_' + kind }];
         var tIdx = pool.indexOf(comment);
         if (tIdx >= 0) seq.push({ k: 'talk_' + kind + '_' + tIdx });
         live = null;
@@ -2870,4 +2919,4 @@
 </script>
 <script>window.Modarreb.mount(document.getElementById('root'), null);</script>
 </body>
-</html>
+                    </html>
