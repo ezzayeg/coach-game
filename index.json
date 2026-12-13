@@ -1,0 +1,28 @@
+{
+ "keys": [
+  "against_1",
+  "against_2",
+  "draw_1",
+  "draw_2",
+  "goal_1",
+  "goal_2",
+  "goal_3",
+  "goal_4",
+  "half_1",
+  "half_2",
+  "loss_1",
+  "loss_2",
+  "loss_3",
+  "red_1",
+  "red_2",
+  "start_1",
+  "start_2",
+  "sub_1",
+  "tactic_1",
+  "win_1",
+  "win_2",
+  "win_3",
+  "yellow_1",
+  "yellow_2"
+ ]
+}

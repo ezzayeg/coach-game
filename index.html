@@ -868,7 +868,7 @@
     var press = null;
     /* نسخة اللعبة الحية: أي تحديث ننشره بيوصل للتطبيق من غير ما حد ينزّل APK */
     var LIVE_URL = 'https://ezzayeg.github.io/coach-game/';
-    var APP_BUILD = '2026-12-13.7';
+    var APP_BUILD = '2026-12-13.8';
     var offlineNote = false;
     var updateInfo = null;
 
@@ -3021,6 +3021,7 @@
             if (mk === 'normal') { state.style = 'balanced'; live.tempo = 1; txt = 'توازن'; }
             if (mk === 'calm') { live.tempo = 0.8; txt = 'تهدئة ومسك الكورة'; }
             var te = tacticEffect();
+            announce([{ k: pickVariant('tactic', 1) || 'tactic_1' }], 'تعليمات: ' + txt, 'info', 1600);
             pushEvent({ type: 'tac', text: 'تعليمات: ' + txt, club: state.clubId, name: '', min: live.min });
             toast = 'التعليمات وصلت: ' + txt + ' — الهجوم ' + (te.attPct > 0 ? '+' : '') + te.attPct + '% والدفاع ' + (te.defPct > 0 ? '+' : '') + te.defPct + '%';
             save(); render(); return;
@@ -3049,6 +3050,7 @@
             state.lineup[idx] = iid;
             live.outId = null;
             toast = (inP ? inP.name.split(' ')[0] : 'لاعب') + ' دخل مكان ' + (outP ? outP.name.split(' ')[0] : 'لاعب');
+            announce([{ k: pickVariant('sub', 1) || 'sub_1' }], 'تبديل', 'info', 1500);
             pushEvent({ type: 'sub', text: 'تبديل: ' + (inP ? inP.name : 'لاعب') + ' دخل مكان ' + (outP ? outP.name : 'لاعب'), club: state.clubId, name: '', min: live.min });
             save(); render(); return;
         }
@@ -3432,7 +3434,7 @@
         crowdStart(); crowdLevel(0.12);
         pushEvent({ type: 'kick', text: 'ضربة البداية — الماتش بدأ', club: null, name: '', min: 0 });
         render();
-        announce([{ k: 'match_start' }], 'الماتش بدأ — ضربة البداية', 'start', 1600);
+        announce([{ k: pickVariant('start', 2) || 'start_1' }], 'الماتش بدأ — ضربة البداية', 'start', 1600);
         var step = Math.max(50, Math.round(MATCH_SECONDS * 1000 / 90));
         if (live.timer) clearInterval(live.timer);
         live.timer = setInterval(tickMatch, step);
@@ -3451,7 +3453,7 @@
         if (live.min === 45) {
             pushEvent({ type: 'half', text: 'نهاية الشوط الأول — ' + live.hg + ' : ' + live.ag, club: null, name: '' });
             if (view === 'match') render();
-            announce([{ k: 'half_time' }], 'نهاية الشوط الأول — النتيجة ' + live.hg + ' : ' + live.ag, 'half', 2000);
+            announce([{ k: pickVariant('half', 2) || 'half_1' }], 'نهاية الشوط الأول — النتيجة ' + live.hg + ' : ' + live.ag, 'half', 2000);
             return;
         }
         simMinute(live.min);
@@ -3501,10 +3503,8 @@
         var nm = info.name;
         var mine = clubId === state.clubId;
         pushEvent({ type: 'goal', side: side, name: nm, pid: info.pid, club: clubId, text: 'جووول! ' + nm, min: min });
-        var vk = pickVariant(mine ? 'goal_mine' : 'goal_against', 4);
-        var seq;
-        if (vk && vk !== 'goal_against') seq = [{ k: vk }];
-        else seq = mine ? [{ k: 'ui_goal' }].concat(nameKeys(nm)) : [{ k: 'goal_against' }, { k: clubKey(clubId) }].concat(nameKeys(nm));
+        var vk = mine ? pickVariant('goal', 4) : pickVariant('against', 2);
+        var seq = vk ? [{ k: vk }] : [];
         crowdLevel(0.42);
         setTimeout(function () { crowdLevel(0.14); }, 2600);
         announce(seq, (mine ? 'جووول! ' : 'هدف للخصم… ') + nm + ' — د ' + min + ' · النتيجة ' + live.hg + ' : ' + live.ag, 'goal', 2400);
@@ -3521,7 +3521,7 @@
             state.lineup = state.lineup.filter(function (x) { return x !== p.id; });
             sanitizeLineup();
         }
-        announce([{ k: red ? 'card_red' : 'card_yellow' }], (red ? 'طرد! ' : 'إنذار لـ') + p.name + ' — د ' + min, red ? 'red' : 'yellow', 1800);
+        announce([{ k: (red ? pickVariant('red', 2) : pickVariant('yellow', 2)) || (red ? 'red_1' : 'yellow_1') }], (red ? 'طرد! ' : 'إنذار لـ') + p.name + ' — د ' + min, red ? 'red' : 'yellow', 1800);
     }
     function endMatch() {
         if (live.timer) clearInterval(live.timer);
@@ -3549,9 +3549,8 @@
         var goals = goalsOf(live.md, live.index) || mineGoals;
         state.last = { home: live.home, away: live.away, hg: live.hg, ag: live.ag, md: live.md, index: live.index, comment: comment, goals: goals };
         state.pressDone = false;
-        var seq = [{ k: 'ui_final' }, { k: clubKey(live.home) }, { k: numKey(live.hg) },
-            { k: clubKey(live.away) }, { k: numKey(live.ag) },
-            { k: 'res_' + kind }];
+        var rk = pickVariant(kind, kind === 'win' ? 3 : kind === 'draw' ? 2 : 3) || null;
+        var seq = rk ? [{ k: rk }] : [];
         var tIdx = pool.indexOf(comment);
         if (tIdx >= 0) seq.push({ k: 'talk_' + kind + '_' + tIdx });
         crowdLevel(0.04);
