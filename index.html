@@ -868,7 +868,7 @@
     var press = null;
     /* نسخة اللعبة الحية: أي تحديث ننشره بيوصل للتطبيق من غير ما حد ينزّل APK */
     var LIVE_URL = 'https://ezzayeg.github.io/coach-game/';
-    var APP_BUILD = '2026-12-13.8';
+    var APP_BUILD = '2026-12-13.9';
     var offlineNote = false;
     var updateInfo = null;
 
@@ -1900,20 +1900,25 @@
         } catch (e) { loadVoiceData(); }
     }
     /* لو ملفات voice/ مش موجودة (مثلاً الصفحة مش بتخدم الفولدر)، بنحمّل نسخة base64 */
+    function loadChunks(prefix, count, done) {
+        var n = 1;
+        var next = function () {
+            if (n > count) { if (done) done(); return; }
+            var sc = document.createElement('script');
+            sc.src = prefix + n + '.js';
+            sc.onload = function () { n++; next(); };
+            sc.onerror = function () { n++; next(); };
+            try { document.head.appendChild(sc); } catch (e) { }
+        };
+        next();
+    }
+    /* مجموعة بليغ الششتاوي (voice2) الأول، ولو مش موجودة نرجع للمجموعة القديمة */
     function loadVoiceData() {
         if (window.VOICE_DATA) { VOICE.data = window.VOICE_DATA; return; }
-        try {
-            var n = 1;
-            var next = function () {
-                if (n > 8) return;
-                var sc = document.createElement('script');
-                sc.src = 'voice-data-' + n + '.js';
-                sc.onload = function () { n++; next(); if (window.VOICE_DATA) VOICE.data = window.VOICE_DATA; };
-                sc.onerror = function () { };
-                document.head.appendChild(sc);
-            };
-            next();
-        } catch (e) { }
+        loadChunks('voice2-data-', 8, function () {
+            if (window.VOICE_DATA) { VOICE.data = window.VOICE_DATA; return; }
+            loadChunks('voice-data-', 8, function () { if (window.VOICE_DATA) VOICE.data = window.VOICE_DATA; });
+        });
     }
     function hasVoice(k) { return !!((VOICE.keys && VOICE.keys[k]) || (VOICE.data && VOICE.data[k])); }
     function voiceSrc(k) { return (VOICE.data && VOICE.data[k]) ? VOICE.data[k] : (VOICE.dir + k + '.mp3'); }
