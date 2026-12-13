@@ -336,8 +336,8 @@
 .mod-table{direction:rtl}
 
 .mod-live{position:relative;overflow:hidden}
-.mod-live .mod-scene{position:absolute;inset:0;width:100%;height:100%;opacity:.5;pointer-events:none}
-.mod-live:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,17,29,.55),rgba(6,17,29,.72));pointer-events:none}
+.mod-live .mod-scene{position:absolute;inset:0;width:100%;height:100%;opacity:.95;pointer-events:none}
+.mod-live:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,17,29,.28),rgba(6,17,29,.5));pointer-events:none}
 .mod-live-in{position:relative;z-index:1}
 .mod-pitch{background:
   repeating-linear-gradient(90deg,rgba(255,255,255,.045) 0 26px,rgba(0,0,0,0) 26px 52px),
@@ -606,7 +606,6 @@
                 morale: 62 + Math.floor(r() * 30),
                 inj: 0
             });
-            list[list.length - 1].wage = wageOf(list[list.length - 1]);
             list[list.length - 1].contract = 24 + Math.floor(r() * 60);
         }
         squadCache[key] = list;
@@ -615,14 +614,20 @@
     function valueOf(p) {
         var base = Math.pow(Math.max(p.rating - 52, 4), 2) * 9000;
         var ageF = p.age <= 23 ? 1.15 : p.age <= 29 ? 1 : p.age <= 32 ? 0.8 : 0.6;
-        return Math.round(base * ageF / 50000) * 50000;
+        var goals = (state && state.tally && state.tally[p.id]) || 0;
+        var formF = 1 + Math.min(goals, 15) * 0.022;
+        return Math.round(base * ageF * formF / 50000) * 50000;
     }
 
     /* ================= فلوس: مرتبات، دفتر، واقتصاد الماتش ================= */
-    function wageOf(p) {
-        if (p.wage) return p.wage;
-        var base = Math.pow(Math.max(p.rating - 50, 4), 2) * 60;
-        var ageF = p.age <= 21 ? 0.8 : p.age <= 27 ? 1 : p.age <= 31 ? 1.05 : 0.95;
+    function clubBudgetBase() {
+        if (state && state.startBudget) return state.startBudget;
+        return (state && clubById(state.clubId).budget) || 8000000;
+    }
+    /* المرتب نسبة من ميزانية النادي: الفريق كله حوالي ٣–٥٪ من الميزانية في الأسبوع */
+    function wageOf(p, budget) {
+        var base = (budget || clubBudgetBase()) * 0.0012 * Math.pow(p.rating / 72, 2);
+        var ageF = p.age <= 21 ? 0.78 : p.age <= 27 ? 1 : p.age <= 31 ? 1.04 : 0.94;
         return Math.round(base * ageF / 500) * 500;
     }
     function contractOf(p) {
@@ -863,7 +868,7 @@
     var press = null;
     /* نسخة اللعبة الحية: أي تحديث ننشره بيوصل للتطبيق من غير ما حد ينزّل APK */
     var LIVE_URL = 'https://ezzayeg.github.io/coach-game/';
-    var APP_BUILD = '2026-12-13.5';
+    var APP_BUILD = '2026-12-13.6';
     var offlineNote = false;
     var updateInfo = null;
 
@@ -882,6 +887,8 @@
             budget: club.budget,
             startBudget: club.budget,
             ledger: [],
+            listed: [],
+            mk: {},
             board: 62,
             fans: 58,
             dressing: 60,
@@ -916,6 +923,7 @@
             pressDone: true
         };
         st.world = initWorld(st);
+        st.squad.forEach(function (p) { p.wage = wageOf(p, club.budget); contractOf(p); });
         autoLineup(st);
         st.scout = makeScoutFor(st);
         return st;
@@ -1569,10 +1577,10 @@
     function matchEconomy(isHome, win, draw) {
         var cap = stadiumCap(state.clubId);
         var att = Math.round(cap * (0.42 + state.fans / 250) * (isHome ? 1 : 0.45));
-        var price = ticketPrice(state.clubId);
+        var price = Math.round(ticketPrice(state.clubId) * 1.25);
         var tickets = Math.round(att * price * (isHome ? 1 : 0.18));
-        var prize = win ? 900000 : draw ? 350000 : 150000;
-        var travel = isHome ? 70000 : 180000;
+        var prize = win ? 1400000 : draw ? 600000 : 250000;
+        var travel = isHome ? 60000 : 140000;
         var bonuses = Math.round(totalWages() * (win ? 0.6 : draw ? 0.25 : 0.1));
         pay(tickets, 'tickets', 'تذاكر ' + att + ' متفرج' + (isHome ? '' : ' (بره الأرض)'));
         pay(prize, 'prize', win ? 'مكافأة فوز' : draw ? 'مكافأة تعادل' : 'مكافأة مشاركة');
@@ -1879,7 +1887,7 @@
     function stopSpeech() { try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { } }
 
     /* ================= صوت المعلّق: مقاطع مسجّلة بتشتغل ورا بعض ================= */
-    var VOICE = { dir: 'voice/', keys: null, data: null, cur: null, seq: 0, unlocked: false };
+    var VOICE = { dir: 'voice/', keys: null, data: null, cur: null, seq: 0, unlocked: false, last: '', tts: 0, clips: 0 };
     function loadVoiceKeys() {
         try {
             if (!window.fetch) { loadVoiceData(); return; }
@@ -1932,7 +1940,7 @@
         var raw = (seq || []).filter(function (it) { return it && it.k; });
         var items = raw.filter(function (it) { return hasVoice(it.k); });
         /* لو أي مقطع ناقص، منقولهاش ناقصة: نقول الجملة كاملة بالنص */
-        if (!items.length || items.length !== raw.length) { if (fallbackText) speak(fallbackText); done(); return; }
+        if (!items.length || items.length !== raw.length) { VOICE.tts++; if (fallbackText) speak(fallbackText); done(); return; }
         stopAudio();
         var my = ++VOICE.seq, i = 0;
         function next() {
@@ -1941,6 +1949,7 @@
             var it = items[i++];
             try {
                 var a = new Audio(voiceSrc(it.k));
+                VOICE.last = it.k; VOICE.clips++;
                 VOICE.cur = a;
                 a.onended = next;
                 a.onerror = function () { if (my === VOICE.seq) next(); };
@@ -2340,25 +2349,113 @@
     }
 
     /* ================= الانتقالات ================= */
+    function marketMood() {
+        var r = rng(hashStr('mkt|' + state.seed + '|' + state.season));
+        return 0.8 + r() * 0.5;
+    }
+    function marketEdit(id) {
+        if (!state.mk) state.mk = {};
+        if (!state.mk[id]) state.mk[id] = { tries: 0, ask: null, counter: null };
+        return state.mk[id];
+    }
+    function genName(r) { return FIRST[Math.floor(r() * FIRST.length)] + ' ' + LAST[Math.floor(r() * LAST.length)]; }
     function marketPlayers() {
-        var key = 'mk|' + state.seed + '|' + state.season;
-        var r = rng(hashStr(key));
+        var r = rng(hashStr('mk2|' + state.seed + '|' + state.season));
+        var mkt = marketMood();
         var list = [];
         var posPool = ['GK', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'FW', 'FW', 'FW'];
         for (var i = 0; i < 10; i++) {
-            var id = 'm' + state.season + '#' + i;
             var pos = posPool[i];
             var rating = clamp(63 + Math.floor(r() * 20), 60, 86);
             var p = {
-                id: id, name: FIRST[Math.floor(r() * FIRST.length)] + ' ' + LAST[Math.floor(r() * LAST.length)],
-                pos: pos, rating: rating, age: 19 + Math.floor(r() * 13), fit: 90, morale: 70, inj: 0
+                id: 'm' + state.season + '#' + i, name: genName(r), pos: pos, rating: rating,
+                age: 19 + Math.floor(r() * 13), fit: 90, morale: 70, inj: 0
             };
-            p.price = Math.round(valueOf(p) * (1.05 + r() * 0.35) / 50000) * 50000;
+            p.value = valueOf(p);
+            var demand = 1 + (rating - 70) * 0.012 + (pos === 'FW' ? 0.05 : 0) + (r() * 0.14 - 0.07);
+            var ask = p.value * demand * mkt;
+            if (i === 2 || i === 7) { ask = p.value * (0.62 + r() * 0.2) * mkt; p.bargain = true; }
+            p.ask = Math.max(0, Math.round(ask / 50000) * 50000);
             p.wage = wageOf(p);
             p.contract = 24 + Math.floor(r() * 48);
             list.push(p);
         }
+        for (var f = 0; f < 2; f++) {
+            var fp = {
+                id: 'f' + state.season + '#' + f, name: genName(r), pos: f ? 'MF' : 'DF',
+                rating: clamp(64 + Math.floor(r() * 14), 60, 82), age: 25 + Math.floor(r() * 8),
+                fit: 88, morale: 72, inj: 0
+            };
+            fp.value = valueOf(fp);
+            fp.ask = 0;
+            fp.free = true;
+            fp.wage = Math.round(wageOf(fp) * 1.35 / 500) * 500;
+            fp.contract = 12 + Math.floor(r() * 24);
+            list.push(fp);
+        }
+        var loan = {
+            id: 'l' + state.season + '#0', name: genName(r), pos: 'FW',
+            rating: clamp(72 + Math.floor(r() * 12), 70, 86), age: 20 + Math.floor(r() * 5),
+            fit: 92, morale: 74, inj: 0
+        };
+        loan.value = valueOf(loan);
+        loan.ask = 0;
+        loan.loan = true;
+        loan.wage = Math.round(wageOf(loan) * 0.5 / 500) * 500;
+        loan.contract = 9;
+        list.push(loan);
+        list.forEach(function (p) {
+            var e = marketEdit(p.id);
+            if (e.ask != null) p.ask = e.ask;
+            p.negTries = e.tries || 0;
+            p.counter = e.counter || null;
+        });
         return list.filter(function (p) { return state.bought.indexOf(p.id) < 0; });
+    }
+    function signPlayer(mk, price, kind) {
+        price = Math.max(0, Math.round(price || 0));
+        if (price > state.budget) { toast = 'الميزانية مش كفاية — محتاج ' + money(price - state.budget) + ' كمان'; render(); return; }
+        if (state.squad.length >= 20) { toast = 'الفريق كامل (20 لاعب)'; render(); return; }
+        if (price) pay(-price, kind || 'buy', 'شراء ' + mk.name);
+        var np = {
+            id: mk.id, name: mk.name, pos: mk.pos, rating: mk.rating, age: mk.age,
+            fit: 95, morale: 72, inj: 0, wage: mk.wage, contract: mk.contract,
+            loan: !!mk.loan, free: !!mk.free
+        };
+        state.squad.push(np);
+        state.bought.push(mk.id);
+        if (mk.loan) np.loanFrom = 'نادي الإعارة';
+        recordMove({ playerId: mk.id, name: mk.name, pos: mk.pos, rating: mk.rating, from: mk.loan ? 'loan' : 'free', to: state.clubId, fee: price, kind: kind || 'buy', mine: true });
+        news((mk.loan ? 'استعرت ' : 'اشتريت ') + mk.name + (price ? ' بـ ' + money(price) + ' ج.م' : ' ببلاش') + (mk.loan ? ' (مرتبه ' + money(np.wage) + ' أسبوعيًا)' : ''));
+        if (state.lineup.length < 11) autoLineup();
+        save();
+        toast = (mk.loan ? 'اللاعب جه على سبيل الإعارة: ' : 'اتعاقدت مع ') + mk.name + ' — مرتبه ' + money(np.wage) + ' في الأسبوع';
+        render();
+    }
+    /* التفاوض: تعرض أقل، والنادي يرفض أو يرد بعرض وسط أو يقبل */
+    function negotiate(p, pct) {
+        var e = marketEdit(p.id);
+        var offer = Math.round(p.ask * (1 - pct / 100) / 50000) * 50000;
+        var chance = pct === 10 ? 0.7 : pct === 20 ? 0.45 : 0.22;
+        chance -= Math.max(0, (p.rating - 72)) * 0.012;
+        chance -= (e.tries || 0) * 0.15;
+        chance = clamp(chance, 0.05, 0.92);
+        var r = rng(hashStr('neg|' + state.seed + '|' + p.id + '|' + (e.tries || 0) + '|' + pct));
+        e.tries = (e.tries || 0) + 1;
+        var roll = r();
+        if (roll < chance) {
+            signPlayer(p, offer, 'buy');
+            toast = 'قبلوا عرضك! ' + p.name + ' بـ ' + money(offer) + ' (وفّرت ' + money(p.ask - offer) + ')';
+            return;
+        }
+        if (roll < chance + 0.45) {
+            var counter = Math.round((p.ask + offer) / 2 / 50000) * 50000;
+            e.counter = counter;
+            toast = 'رفضوا ' + money(offer) + ' وردوا بعرض وسط: ' + money(counter) + ' — تقدر تقبل أو تسيبها';
+            save(); render(); return;
+        }
+        toast = 'رفضوا عرضك خلاص — ' + p.name + ' مش هيتنازل أكتر من كده';
+        save(); render(); return;
     }
     function viewTransfers() {
         var h = '<div class="mod-card"><div class="mod-between"><div class="mod-h2" style="margin:0">سوق الانتقالات</div>' +
@@ -2386,12 +2483,20 @@
         var mk = marketPlayers();
         if (!mk.length) h += '<p class="mod-p">مفيش لاعيبة متاحة دلوقتي.</p>';
         mk.forEach(function (p) {
-            var can = state.budget >= p.price && state.squad.length < 20;
-            h += '<div class="mod-li">' + posChip(p.pos) +
-                '<span class="nm"><b>' + esc(p.name) + '</b><span>' + bd(p.age) + ' سنة · قيمة ' + bd(money(valueOf(p))) + ' · مرتب ' + bd(money(p.wage)) + '/أسبوع · عقد ' + bd(p.contract) + ' أسبوع</span></span>' +
+            var price = p.counter != null ? p.counter : p.ask;
+            var can = state.budget >= price && state.squad.length < 20;
+            var tag = p.loan ? '<span class="mod-chip green">إعارة</span>' : p.free ? '<span class="mod-chip green">مجاني</span>' : (p.bargain ? '<span class="mod-chip gold">فرصة</span>' : '');
+            h += '<div class="mod-li" style="flex-wrap:wrap">' + avatar(p) + posChip(p.pos) +
+                '<span class="nm"><b>' + esc(p.name) + '</b><span>' + bd(p.age) + ' سنة · قيمة ' + bd(money(p.value)) +
+                ' · مرتب ' + bd(money(p.wage)) + '/أسبوع · عقد ' + bd(p.contract) + ' أسبوع</span></span>' + tag +
                 '<span class="rate' + rateCls(p.rating) + '">' + p.rating + '</span>' +
-                '<span class="mod-chip gold">' + bd(money(p.price)) + '</span>' +
-                '<button class="mod-btn small" data-act="buy" data-id="' + p.id + '"' + (can ? '' : ' disabled') + '>اشتري</button></div>';
+                '<span class="mod-chip gold">' + (price ? bd(money(price)) : 'ببلاش') + '</span>' +
+                '<button class="mod-btn small primary" data-act="buy" data-id="' + p.id + '"' + (can ? '' : ' disabled') + '>' + (p.counter != null ? 'اقبل الوسط' : 'اشتري') + '</button>' +
+                (p.ask > 0 && p.counter == null ? '<span class="mod-nego">' +
+                    '<button class="mod-btn small ghost" data-act="nego" data-id="' + p.id + '" data-pct="10">−١٠٪</button>' +
+                    '<button class="mod-btn small ghost" data-act="nego" data-id="' + p.id + '" data-pct="20">−٢٠٪</button>' +
+                    '<button class="mod-btn small ghost" data-act="nego" data-id="' + p.id + '" data-pct="35">−٣٥٪</button></span>' : '') +
+                '</div>';
         });
         h += '</div></div>';
         var moves = (state.world && state.world.moves) || [];
@@ -2410,11 +2515,13 @@
         h += '<div class="mod-card"><div class="mod-between"><div class="mod-h2" style="margin:0">لاعيبتك</div>' +
             '<span class="mod-chip">' + bd(state.squad.length) + ' لاعب</span></div><div class="mod-list">';
         state.squad.slice().sort(function (a, b) { return b.rating - a.rating; }).forEach(function (p) {
-            var sell = Math.round(valueOf(p) * 0.8 / 50000) * 50000;
+            var listed = (state.listed || []).indexOf(p.id) >= 0;
+            var sell = Math.round(valueOf(p) * (listed ? 1.02 : 0.8) / 50000) * 50000;
             var can = state.squad.length > 14;
             h += '<div class="mod-li">' + posChip(p.pos) +
                 '<span class="nm"><b>' + esc(p.name) + '</b><span>قيمة ' + bd(money(valueOf(p))) + ' · مرتب ' + bd(money(wageOf(p))) + '/أسبوع · عقد ' + bd(contractOf(p)) + ' أسبوع' + (state.lineup.indexOf(p.id) >= 0 ? ' · أساسي' : '') + '</span></span>' +
                 '<span class="rate' + rateCls(p.rating) + '">' + p.rating + '</span>' +
+                '<button class="mod-btn small ' + (listed ? '' : 'ghost') + '" data-act="list" data-id="' + p.id + '">' + (listed ? 'في السوق' : 'اعرضه') + '</button>' +
                 '<button class="mod-btn small danger" data-act="sell" data-id="' + p.id + '"' + (can ? '' : ' disabled') + '>بيع ' + bd(money(sell)) + '</button></div>';
         });
         h += '</div></div>';
@@ -2859,7 +2966,7 @@
         var act = btn.getAttribute('data-act');
         if (act === 'mute') {
             state.muted = !state.muted;
-            if (state.muted) { stopSpeech(); stopAudio(); }
+            if (state.muted) { stopSpeech(); stopAudio(); crowdLevel(0); } else { crowdLevel(0.1); }
             save(); render();
             if (!state.muted) playSeq([{ k: 'ui_voice_on' }], 'الصوت شغال. أنا المعلّق بتاعك.');
             return;
@@ -2982,16 +3089,25 @@
             var bid = btn.getAttribute('data-id');
             var mk = marketPlayers().filter(function (p) { return p.id === bid; })[0];
             if (!mk) return;
-            if (mk.price > state.budget) { toast = 'الميزانية مش كفاية'; render(); return; }
-            if (state.squad.length >= 20) { toast = 'الفريق كامل (20 لاعب)'; render(); return; }
-            pay(-mk.price, 'buy', 'شراء ' + mk.name);
-            state.squad.push({ id: mk.id, name: mk.name, pos: mk.pos, rating: mk.rating, age: mk.age, fit: 95, morale: 72, inj: 0,
-                wage: wageOf(mk), contract: 24 + Math.floor(hashStr('nc|' + mk.id) % 60) });
-            state.bought.push(mk.id);
-            recordMove({ playerId: mk.id, name: mk.name, pos: mk.pos, rating: mk.rating, from: 'free', to: state.clubId, fee: mk.price, kind: 'buy', mine: true });
-            news('اشتريت ' + mk.name + ' بـ ' + money(mk.price) + ' ج.م');
-            if (state.lineup.length < 11) autoLineup();
-            save(); toast = 'اتعاقدت مع ' + mk.name; render(); return;
+            signPlayer(mk, mk.ask, 'buy');
+            return;
+        }
+        if (act === 'nego') {
+            var nid = btn.getAttribute('data-id');
+            var pct = parseInt(btn.getAttribute('data-pct'), 10) || 10;
+            var np = marketPlayers().filter(function (p) { return p.id === nid; })[0];
+            if (!np) return;
+            if (np.ask <= 0) { toast = 'اللاعب ده مجاني أو معار — مفيش سعر تتفاوض عليه'; render(); return; }
+            negotiate(np, pct);
+            return;
+        }
+        if (act === 'list') {
+            var lid = btn.getAttribute('data-id');
+            if (!state.listed) state.listed = [];
+            if (state.listed.indexOf(lid) >= 0) { state.listed = state.listed.filter(function (x) { return x !== lid; }); toast = 'شلت اللاعب من قايمة البيع'; }
+            else if (state.listed.length >= 4) { toast = '٤ لاعبين بالكتير على قايمة البيع'; render(); return; }
+            else { state.listed.push(lid); toast = 'اللاعب بقى على قايمة البيع — العروض هتوصلك'; }
+            save(); render(); return;
         }
         if (act === 'sell') {
             var sid = btn.getAttribute('data-id');
@@ -3254,6 +3370,48 @@
         }
     }
 
+    /* ================= صوت الجمهور: مولّد بـWebAudio، مفيش ملفات ================= */
+    var CROWD = { ctx: null, gain: null, on: false };
+    function crowdStart() {
+        if (CROWD.on) return;
+        try {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            var ctx = new AC();
+            var len = Math.floor(ctx.sampleRate * 2);
+            var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+            var d = buf.getChannelData(0);
+            var last = 0;
+            for (var i = 0; i < len; i++) {
+                var w = Math.random() * 2 - 1;
+                last = (last + 0.02 * w) / 1.02;
+                d[i] = last * 3.2 + w * 0.05;
+            }
+            var src = ctx.createBufferSource();
+            src.buffer = buf; src.loop = true;
+            var bp = ctx.createBiquadFilter();
+            bp.type = 'bandpass'; bp.frequency.value = 620; bp.Q.value = 0.6;
+            var lp = ctx.createBiquadFilter();
+            lp.type = 'lowpass'; lp.frequency.value = 1800;
+            var g = ctx.createGain();
+            g.gain.value = 0.0001;
+            src.connect(bp); bp.connect(lp); lp.connect(g); g.connect(ctx.destination);
+            src.start(0);
+            CROWD = { ctx: ctx, gain: g, on: true };
+            crowdLevel(0.1);
+        } catch (e) { CROWD = { ctx: null, gain: null, on: false }; }
+    }
+    function crowdLevel(v) {
+        if (!CROWD.gain) return;
+        try {
+            var target = (state && state.muted) ? 0.0001 : Math.max(0.0001, Math.min(0.5, v));
+            CROWD.gain.gain.setTargetAtTime(target, CROWD.ctx.currentTime, 0.9);
+        } catch (e) { }
+    }
+    function crowdStop() {
+        if (CROWD.ctx) { try { CROWD.ctx.close(); } catch (e) { } }
+        CROWD = { ctx: null, gain: null, on: false };
+    }
     /* ================= الماتش الحي: ٩٠ دقيقة في دقيقة حقيقية واحدة ================= */
     var MATCH_SECONDS = 60;
     var live = null;
@@ -3271,6 +3429,7 @@
             flash: null, say: '', shots: { h: 0, a: 0 }, poss: 50, subs: 0
         };
         view = 'match';
+        crowdStart(); crowdLevel(0.12);
         pushEvent({ type: 'kick', text: 'ضربة البداية — الماتش بدأ', club: null, name: '', min: 0 });
         render();
         announce([{ k: 'match_start' }], 'الماتش بدأ — ضربة البداية', 'start', 3200);
@@ -3296,6 +3455,7 @@
             return;
         }
         simMinute(live.min);
+        crowdLevel(0.07 + live.poss / 380 + Math.min(live.shots.h + live.shots.a, 20) * 0.004);
         if (view === 'match') render();
     }
     /* التعليق بيمشي مع اللعب: الساعة ما تقفش والماتش ما بيتوقفش
@@ -3342,6 +3502,8 @@
         var mine = clubId === state.clubId;
         pushEvent({ type: 'goal', side: side, name: nm, pid: info.pid, club: clubId, text: 'جووول! ' + nm, min: min });
         var seq = mine ? [{ k: 'ui_goal' }].concat(nameKeys(nm)) : [{ k: 'goal_against' }, { k: clubKey(clubId) }].concat(nameKeys(nm));
+        crowdLevel(0.42);
+        setTimeout(function () { crowdLevel(0.14); }, 2600);
         announce(seq, (mine ? 'جووول! ' : 'هدف للخصم… ') + nm + ' — د ' + min + ' · النتيجة ' + live.hg + ' : ' + live.ag, 'goal', 5200);
     }
     function liveCard(min) {
@@ -3389,6 +3551,8 @@
             { k: 'res_' + kind }];
         var tIdx = pool.indexOf(comment);
         if (tIdx >= 0) seq.push({ k: 'talk_' + kind + '_' + tIdx });
+        crowdLevel(0.04);
+        setTimeout(function () { crowdStop(); }, 5000);
         live = null;
         playSeq(seq, 'النتيجة النهائية: ' + clubName(mine.home) + ' ' + mine.hg + '، ' + clubName(mine.away) + ' ' + mine.ag + '. ' + comment);
         view = 'result';
@@ -3695,6 +3859,8 @@
         if (st.titlePromise == null) st.titlePromise = false;
         if (!st.news) st.news = [];
         if (st.startBudget == null) st.startBudget = st.budget;
+        if (!st.listed) st.listed = [];
+        if (!st.mk) st.mk = {};
         if (!st.ledger) st.ledger = [];
         (st.squad || []).forEach(function (p) { if (!p.wage) p.wage = wageOf(p); contractOf(p); });
         if (!st.results) st.results = {};
@@ -3716,7 +3882,7 @@
     }
     function playerByIdIn(st, id) { for (var i = 0; i < st.squad.length; i++) if (st.squad[i].id === id) return st.squad[i]; return null; }
     function unmount() {
-        stopSpeech(); stopAudio();
+        stopSpeech(); stopAudio(); crowdStop();
         if (host) host.innerHTML = '';
         host = null;
     }
@@ -3734,7 +3900,7 @@
         }
     });
 
-    window.Modarreb = { mount: mount, unmount: unmount, version: 3, ledgerBalanceOk: function () { return state ? ledgerBalanceOk() : null; }, ledgerSum: function () { return state ? ledgerSum() : null; }, totalWages: function () { return state ? totalWages() : null; }, getState: function () { return state; }, auditGoals: function () { return state ? auditGoals() : null; }, tacticEffect: function () { return state ? tacticEffect() : null; } };
+    window.Modarreb = { mount: mount, unmount: unmount, version: 4, voiceInfo: function () { return { keys: VOICE.keys ? Object.keys(VOICE.keys).length : 0, data: VOICE.data ? Object.keys(VOICE.data).length : 0, unlocked: VOICE.unlocked, last: VOICE.last, clips: VOICE.clips, tts: VOICE.tts, crowd: CROWD.on }; }, ledgerBalanceOk: function () { return state ? ledgerBalanceOk() : null; }, ledgerSum: function () { return state ? ledgerSum() : null; }, totalWages: function () { return state ? totalWages() : null; }, getState: function () { return state; }, auditGoals: function () { return state ? auditGoals() : null; }, tacticEffect: function () { return state ? tacticEffect() : null; } };
 })();
 
 </script>
