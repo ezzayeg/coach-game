@@ -333,6 +333,9 @@
 .mod-av.MF{background:linear-gradient(160deg,#7ff0c4,#35a882)}
 .mod-av.FW{background:linear-gradient(160deg,#ffb3a1,#e0664f)}
 
+.mod-table{direction:rtl}
+.mod-fac .v small{font-size:10px;font-weight:700;color:#9db6d4;margin-inline-start:5px}
+
 `;
 
     /* ================= بيانات الأندية ================= */
@@ -802,7 +805,7 @@
     var press = null;
     /* نسخة اللعبة الحية: أي تحديث ننشره بيوصل للتطبيق من غير ما حد ينزّل APK */
     var LIVE_URL = 'https://ezzayeg.github.io/coach-game/';
-    var APP_BUILD = '2026-12-13.1';
+    var APP_BUILD = '2026-12-13.2';
     var offlineNote = false;
     var updateInfo = null;
 
@@ -1028,6 +1031,13 @@
     function effChip(v) {
         var cls = v > 0 ? 'green' : v < 0 ? 'red' : '';
         return '<span class="mod-chip ' + cls + '">' + (v > 0 ? '+' : '') + bd(v) + '%</span>';
+    }
+    function fdir(f) { return '<bdi dir="ltr">' + esc(f) + '</bdi>'; }
+    function effLine(te, cur) {
+        var a = te.attPct === 0 ? 'زي المتوازن' : (te.attPct > 0 ? '+' : '') + te.attPct + '%';
+        var d = te.defPct === 0 ? 'زي المتوازن' : (te.defPct > 0 ? '+' : '') + te.defPct + '%';
+        return '<div class="mod-fac"><span>قوة الهجوم</span><span class="v">' + bd(Math.round(cur.att)) + ' <small>' + a + '</small></span></div>' +
+            '<div class="mod-fac"><span>قوة الدفاع</span><span class="v">' + bd(Math.round(cur.def)) + ' <small>' + d + '</small></span></div>';
     }
     var OPP_STYLES = ['هجومي', 'دفاعي', 'متوازن'];
     function opponentOf(st) {
@@ -2139,7 +2149,7 @@
         h += '</div>';
 
         h += '<div class="mod-card"><div class="mod-between"><div class="mod-h2" style="margin:0">التكتيك</div>' +
-            '<span class="mod-chip gold">' + esc(state.formation) + '</span></div>' +
+            '<span class="mod-chip gold">' + fdir(state.formation) + '</span></div>' +
             '<div class="mod-h3">أسلوب اللعب</div><div class="mod-seg" data-group="style">' +
             seg('style', 'def', 'دفاعي') + seg('style', 'balanced', 'متوازن') + seg('style', 'att', 'هجومي') + '</div>' +
             '<div class="mod-h3" style="margin-top:14px">التشكيل</div><div class="mod-seg" data-group="form">' +
@@ -2147,10 +2157,10 @@
             '<div class="mod-h3" style="margin-top:14px">الضغط</div><div class="mod-seg" data-group="press">' +
             seg('press', 'high', 'ضغط عالي') + seg('press', 'low', 'ضغط منخفض') + '</div>';
         var te = tacticEffect();
+        var cur = strengthWith({});
         h += '<div class="mod-tactic-now">' +
-            '<div class="mod-fac"><span>خطتك دلوقتي</span><span class="v">' + esc(styleTxt(state.style)) + ' · ' + esc(pressTxt(state.press)) + ' · ' + esc(state.formation) + '</span></div>' +
-            '<div class="mod-fac"><span>الهجوم مقارنة بالمتوازن</span><span class="v">' + effChip(te.attPct) + '</span></div>' +
-            '<div class="mod-fac"><span>الدفاع مقارنة بالمتوازن</span><span class="v">' + effChip(te.defPct) + '</span></div>' +
+            '<div class="mod-fac"><span>خطتك دلوقتي</span><span class="v">' + esc(styleTxt(state.style)) + ' · ' + esc(pressTxt(state.press)) + ' · ' + fdir(state.formation) + '</span></div>' +
+            effLine(te, cur) +
             '<div class="mod-note">كل تغيير بيسري على المحاكاة من ساعتها: الهجومي بيجيب فرص أكتر وبيسيب مساحات وراه، والضغط العالي بياكل اللياقة وبزوّد الإنذارات.</div></div></div>';
 
         h += '<div class="mod-card"><div class="mod-between"><div class="mod-h2" style="margin:0">قايمة الفريق</div>' +
@@ -3165,8 +3175,8 @@
             lamH = 1.45 * Math.pow(opp / dMe, 2.5) * 1.09 / 90;
             lamA = 1.45 * Math.pow(aMe / opp, 2.5) * 0.95 / 90;
         }
-        if (Math.random() < lamH * 3) live.shots.h++;
-        if (Math.random() < lamA * 3) live.shots.a++;
+        if (Math.random() < 0.34) live.shots.h++;
+        if (Math.random() < 0.26) live.shots.a++;
         var edge = myHome ? (aMe - opp) : (opp - dMe);
         live.poss = clamp(Math.round(50 + edge * 0.9 + (Math.random() * 8 - 4)), 24, 76);
         if (Math.random() < lamH) liveGoal('h', min);
@@ -3177,7 +3187,7 @@
         var clubId = side === 'h' ? live.home : live.away;
         var idx = side === 'h' ? live.hg : live.ag;
         var info = scorerInfo(clubId, live.md, live.index, side, idx);
-        if (side === 'h') live.hg++; else live.ag++;
+        if (side === 'h') { live.hg++; live.shots.h++; } else { live.ag++; live.shots.a++; }
         var nm = info.name;
         var mine = clubId === state.clubId;
         pushEvent({ type: 'goal', side: side, name: nm, pid: info.pid, club: clubId, text: 'جووول! ' + nm, min: min });
@@ -3287,11 +3297,11 @@
         if (live.flash) h += '<div class="mod-flash ' + live.flash.kind + '"><b>' + esc(live.flash.text) + '</b></div>';
         h += eventsCard();
         h += '<div class="mod-card"><div class="mod-between"><div class="mod-h2" style="margin:0">تعليمات من الدكة</div>' +
-            '<span class="mod-chip gold">' + esc(state.formation) + '</span></div>' +
+            '<span class="mod-chip gold">' + fdir(state.formation) + '</span></div>' +
             '<div class="mod-note">مفيش حدود: غيّر التشكيل والتكتيك واللاعيبة وقت ما تحب. التغيير بيسري على المحاكاة من الدقيقة اللي بعدها.</div>';
         h += '<div class="mod-tactic-now" style="margin-top:8px">' +
             '<div class="mod-fac"><span>أسلوبك</span><span class="v">' + esc(styleTxt(state.style)) + ' · ' + esc(pressTxt(state.press)) + '</span></div>' +
-            '<div class="mod-fac"><span>هجوم / دفاع عن المتوازن</span><span class="v">' + effChip(te.attPct) + ' / ' + effChip(te.defPct) + '</span></div></div>';
+            effLine(te, strengthWith({})) + '</div>';
         h += '<div class="mod-h3" style="margin-top:10px">التشكيل</div><div class="mod-seg" data-group="liveform">' +
             FORMATIONS.map(function (f) {
                 return '<button class="' + (state.formation === f ? 'on' : '') + '" data-act="mform" data-val="' + f + '">' + f + '</button>';
