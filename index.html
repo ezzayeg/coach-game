@@ -161,8 +161,16 @@
 .mod-pitch{background:radial-gradient(120% 100% at 50% 0%,#14402a,#0c2618);border:1px solid #26523a;border-radius:16px;
   padding:10px;margin-bottom:12px;display:flex;flex-direction:column;gap:7px}
 .mod-line{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
-.mod-pdot{background:#0e1b2ecc;border:1px solid #2f6b4b;border-radius:9px;padding:4px 8px;font-size:10.5px;font-weight:700;
-  color:#dff0e6;white-space:nowrap}
+.mod-pdot{background:#0e1b2ecc;border:1px solid #2f6b4b;border-radius:9px;padding:4px 7px;font-size:10.5px;font-weight:700;
+  color:#dff0e6;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;cursor:grab;touch-action:none;user-select:none}
+.mod-pdot .mod-av{width:19px;height:19px;font-size:10px;line-height:19px}
+.mod-li[draggable]{cursor:grab}
+.mod-li{touch-action:none}
+.drag-src{opacity:.35}
+.mod-drop-hi{outline:2px dashed #f2c14e;outline-offset:2px;background:#1b3350 !important}
+.mod-dragghost{position:fixed;z-index:9999;pointer-events:none;background:#12233a;border:1px solid #f2c14e;color:#fff;
+  border-radius:10px;padding:6px 10px;font-size:11px;font-weight:700;box-shadow:0 10px 24px #000a;transform:translate(-50%,-50%)}
+.mod-hint{font-size:11px;color:#8aa0bd;margin-top:8px;line-height:1.5}
 .mod-pdot .r{color:#8aa0bd;font-size:9.5px;margin-inline-start:3px}
 .mod-seg{display:flex;gap:6px;margin-top:10px}
 .mod-seg button{flex:1;min-height:44px;border-radius:12px;border:1px solid #26483a;background:#0f2318;color:#cfe0f2;
@@ -894,7 +902,7 @@
     var press = null;
     /* نسخة اللعبة الحية: أي تحديث ننشره بيوصل للتطبيق من غير ما حد ينزّل APK */
     var LIVE_URL = 'https://ezzayeg.github.io/coach-game/';
-    var APP_BUILD = '2026-12-13.14';
+    var APP_BUILD = '2026-12-13.15';
     var offlineNote = false;
     var updateInfo = null;
 
@@ -1043,6 +1051,20 @@
     function startersOf() {
         return state.lineup.map(playerById).filter(Boolean);
     }
+    /* تبديل مكانين في التشكيلة بالسحب: أساسي×أساسي بيتبادلوا، ودكة×أساسي بياخد مكانه */
+    function swapLineup(a, b) {
+        if (!a || !b || a === b) return false;
+        var pa = playerById(a), pb = playerById(b);
+        if (!pa || !pb) return false;
+        if (pa.inj || pb.inj) { toast = 'لاعب مصاب — مينفعش يلعب'; render(); return false; }
+        var ia = state.lineup.indexOf(a), ib = state.lineup.indexOf(b);
+        if (ia >= 0 && ib >= 0) { state.lineup[ia] = b; state.lineup[ib] = a; }
+        else if (ia >= 0) state.lineup[ia] = b;
+        else if (ib >= 0) state.lineup[ib] = a;
+        else { toast = 'اللاعبين الاتنين على الدكة — حط واحد منهم في الأساسي الأول'; render(); return false; }
+        save(); render();
+        return true;
+    }
     function lineupValid() {
         var st = startersOf();
         if (st.length !== 11) return 'لازم تختار 11 لاعب أساسي';
@@ -1070,10 +1092,8 @@
                 .sort(function (a, b) { return (b.rating + b.fit * 0.2) - (a.rating + a.fit * 0.2); });
             while (state.lineup.length < 11 && fit.length) state.lineup.push(fit.shift().id);
         }
-        var c = { GK: 0, DF: 0, MF: 0, FW: 0 };
-        state.lineup.forEach(function (id) { var p = playerById(id); if (p) c[p.pos]++; });
-        var sh = shapeOf();
-        if (state.lineup.length !== 11 || c.GK !== 1 || c.DF !== sh.DF || c.MF !== sh.MF || c.FW !== sh.FW) autoLineup(state);
+        /* مش بنصلّح الخطة لوحدنا: اللي بيسحب اللاعيبة هو اللي يظبطها، والشاشة بتقولّه الناقص،
+           والماتش ما يبدأش غير بتشكيلة سليمة */
     }
 
     /* ================= الخصم والدراسة ================= */
@@ -2312,10 +2332,12 @@
         h += '<div class="mod-pitch">' + ['FW', 'MF', 'DF', 'GK'].map(function (k) {
             if (!by[k].length) return '';
             return '<div class="mod-line">' + by[k].map(function (p) {
-                return '<span class="mod-pdot">' + esc(p.name.split(' ')[0]) + ' ' + esc(p.name.split(' ').slice(1).join(' ')) +
+                return '<span class="mod-pdot" data-drag="' + p.id + '" data-drop="' + p.id + '">' + avatar(p) +
+                    esc(p.name.split(' ')[0]) + ' ' + esc(p.name.split(' ').slice(1).join(' ')) +
                     '<span class="r">' + p.rating + '</span></span>';
             }).join('') + '</div>';
         }).join('') + '</div>';
+        h += '<div class="mod-hint">اسحب أي لاعب من الملعب أو من القايمة وارميه على التاني — الاتنين بيتبادلوا أماكنهم على طول.</div>';
         var bad = lineupValid();
         if (bad) h += '<div class="mod-warn">' + esc(bad) + '</div>';
         var ts = st.length === 11 ? teamStrength() : null;
@@ -2345,7 +2367,7 @@
         state.squad.slice().sort(function (a, b) { return (['GK', 'DF', 'MF', 'FW'].indexOf(a.pos) - ['GK', 'DF', 'MF', 'FW'].indexOf(b.pos)) || (b.rating - a.rating); })
             .forEach(function (p) {
                 var on = state.lineup.indexOf(p.id) >= 0;
-                h += '<div class="mod-li' + (on ? ' on' : '') + '">' + avatar(p) + posChip(p.pos) +
+                h += '<div class="mod-li' + (on ? ' on' : '') + '" draggable="true" data-drag="' + p.id + '" data-drop="' + p.id + '">' + avatar(p) + posChip(p.pos) +
                     '<span class="nm"><b>' + esc(p.name) + '</b><span>' + bd(p.age) + ' سنة' + (p.inj ? ' · مصاب ' + bd(p.inj) + ' ماتش' : '') +
                     ' · قيمة ' + bd(money(valueOf(p))) + ' · مرتب ' + bd(money(wageOf(p))) + '/أسبوع · عقد ' + bd(contractOf(p)) + ' أسبوع</span></span>' +
                     '<span class="fitz"><span class="mod-bar' + fitColor(p.fit) + '"><i style="width:' + pct(p.fit) + '%"></i></span></span>' +
@@ -3984,7 +4006,55 @@
         }
     });
 
-    window.Modarreb = { mount: mount, unmount: unmount, version: 4, voiceInfo: function () { return { keys: VOICE.keys ? Object.keys(VOICE.keys).length : 0, data: VOICE.data ? Object.keys(VOICE.data).length : 0, unlocked: VOICE.unlocked, last: VOICE.last, clips: VOICE.clips, tts: VOICE.tts, crowd: CROWD.on }; }, ledgerBalanceOk: function () { return state ? ledgerBalanceOk() : null; }, ledgerSum: function () { return state ? ledgerSum() : null; }, totalWages: function () { return state ? totalWages() : null; }, getState: function () { return state; }, auditGoals: function () { return state ? auditGoals() : null; }, tacticEffect: function () { return state ? tacticEffect() : null; } };
+    /* ================= سحب وإفلات التشكيلة (بيمشي باللمس والماوس) ================= */
+    var DRAG = { id: null, sx: 0, sy: 0, on: false, ghost: null, src: null, hi: null };
+    function dragNodeUp(el) { while (el && el.getAttribute && !el.getAttribute('data-drop')) el = el.parentNode; return el; }
+    function dragClear() {
+        if (DRAG.ghost) { try { DRAG.ghost.parentNode.removeChild(DRAG.ghost); } catch (e) { } DRAG.ghost = null; }
+        if (DRAG.hi) { try { DRAG.hi.classList.remove('mod-drop-hi'); } catch (e) { } DRAG.hi = null; }
+        if (DRAG.src) { try { DRAG.src.classList.remove('drag-src'); } catch (e) { } }
+        DRAG.id = null; DRAG.on = false; DRAG.src = null;
+    }
+    document.addEventListener('pointerdown', function (e) {
+        if (!host || !state || view !== 'squad') return;
+        var t = e.target;
+        if (t && t.closest && t.closest('button')) return;
+        while (t && t !== host && !(t.getAttribute && t.getAttribute('data-drag'))) t = t.parentNode;
+        if (!t || t === host || !t.getAttribute) return;
+        DRAG.id = t.getAttribute('data-drag'); DRAG.sx = e.clientX; DRAG.sy = e.clientY; DRAG.on = false; DRAG.src = t;
+    });
+    document.addEventListener('pointermove', function (e) {
+        if (!DRAG.id) return;
+        var dx = e.clientX - DRAG.sx, dy = e.clientY - DRAG.sy;
+        if (!DRAG.on) {
+            if (Math.abs(dx) + Math.abs(dy) < 9) return;
+            DRAG.on = true;
+            var p = playerById(DRAG.id);
+            var g = document.createElement('div');
+            g.className = 'mod-dragghost';
+            g.textContent = p ? (p.name + ' · ' + p.rating) : '';
+            document.body.appendChild(g);
+            DRAG.ghost = g;
+            if (DRAG.src && DRAG.src.classList) DRAG.src.classList.add('drag-src');
+        }
+        try { e.preventDefault(); } catch (er) { }
+        if (DRAG.ghost) { DRAG.ghost.style.left = e.clientX + 'px'; DRAG.ghost.style.top = e.clientY + 'px'; }
+        var el = document.elementFromPoint ? dragNodeUp(document.elementFromPoint(e.clientX, e.clientY)) : null;
+        if (DRAG.hi && DRAG.hi !== el) { try { DRAG.hi.classList.remove('mod-drop-hi'); } catch (er) { } DRAG.hi = null; }
+        if (el && el !== DRAG.src) { try { el.classList.add('mod-drop-hi'); } catch (er) { } DRAG.hi = el; }
+    }, { passive: false });
+    document.addEventListener('pointerup', function (e) {
+        if (!DRAG.id) return;
+        var wasOn = DRAG.on, id = DRAG.id;
+        var el = wasOn && document.elementFromPoint ? dragNodeUp(document.elementFromPoint(e.clientX, e.clientY)) : null;
+        var tid = el && el.getAttribute ? el.getAttribute('data-drop') : null;
+        dragClear();
+        if (!wasOn || !tid || tid === id) return;
+        swapLineup(id, tid);
+    });
+    document.addEventListener('pointercancel', function () { if (DRAG.id) dragClear(); });
+
+    window.Modarreb = { mount: mount, unmount: unmount, version: 4, voiceInfo: function () { return { keys: VOICE.keys ? Object.keys(VOICE.keys).length : 0, data: VOICE.data ? Object.keys(VOICE.data).length : 0, unlocked: VOICE.unlocked, last: VOICE.last, clips: VOICE.clips, tts: VOICE.tts, crowd: CROWD.on }; }, ledgerBalanceOk: function () { return state ? ledgerBalanceOk() : null; }, ledgerSum: function () { return state ? ledgerSum() : null; }, totalWages: function () { return state ? totalWages() : null; }, getState: function () { return state; }, auditGoals: function () { return state ? auditGoals() : null; }, tacticEffect: function () { return state ? tacticEffect() : null; }, swap: function (a, b) { return state ? swapLineup(a, b) : null; }, lineup: function () { return state ? state.lineup.slice() : null; } };
 })();
 
 </script>
