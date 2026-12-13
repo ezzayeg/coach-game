@@ -894,7 +894,7 @@
     var press = null;
     /* نسخة اللعبة الحية: أي تحديث ننشره بيوصل للتطبيق من غير ما حد ينزّل APK */
     var LIVE_URL = 'https://ezzayeg.github.io/coach-game/';
-    var APP_BUILD = '2026-12-13.11';
+    var APP_BUILD = '2026-12-13.12';
     var offlineNote = false;
     var updateInfo = null;
 
@@ -2096,6 +2096,7 @@
             '<div class="mod-top-main"><div class="mod-top-name">' + esc(clubName(state.clubId)) + '</div>' +
             '<div class="mod-top-sub">' + sub + '</div></div>' +
             '<button class="mod-icon-btn" data-act="help" aria-label="شرح اللعبة">؟</button>' +
+            '<button class="mod-icon-btn" data-act="settings" aria-label="تغيير الفريق">⚙</button>' +
             (updateInfo ? '<button class="mod-icon-btn" data-act="reload" aria-label="فيه تحديث">⟳</button>' : '') +
             '<button class="mod-icon-btn" data-act="mute" aria-label="' + (state.muted ? 'تشغيل الصوت' : 'كتم الصوت') + '">' + ico(state.muted ? 'mute' : 'sound') + '</button>' +
             '</div>';
@@ -2198,7 +2199,8 @@
             '<div style="flex:1;min-width:0"><div class="mod-h3" style="margin:0">' + esc(clubName(state.clubId)) + '</div>' +
             '<div class="mod-note" style="margin:3px 0 0">' + esc(clubCity(state.clubId)) + ' · ' + esc(clubStadium(state.clubId)) + '</div></div>' +
             '<span class="mod-chip ' + (state.tier === 1 ? 'gold' : '') + '">' + esc(tierName(state.league, state.tier)) + '</span></div>' +
-            '<p class="mod-p" style="margin:8px 0 0">' + esc(clubHistory(state.clubId)) + '</p></div>';
+            '<p class="mod-p" style="margin:8px 0 0">' + esc(clubHistory(state.clubId)) + '</p>' +
+            '<button class="mod-btn small ghost" style="width:100%;margin-top:10px" data-act="settings">تغيير الفريق والبدء من الأول</button></div>';
         // تحذيرات: طلبات رحيل، خلافات، وعود معلقة
         var reqs = state.squad.filter(function (p) { return p.req; });
         var feuds = activeFeuds();
@@ -2950,7 +2952,7 @@
     }
     function render() {
         if (!host) return;
-        host.innerHTML = headerHTML() + '<div class="mod-wrap">' + currentHTML() + toastHTML() + '</div>' + (overlay ? tutOverlayHTML() : '');
+        host.innerHTML = headerHTML() + '<div class="mod-wrap">' + currentHTML() + toastHTML() + '</div>' + (overlay ? overlayHTML() : '');
         if (view !== lastView) { lastView = view; try { host.scrollIntoView({ block: 'start' }); } catch (e) { } }
     }
     /* الشرح: طبقة فوق اللعبة — مش بيعيد الماتش ولا بيوقفه غير مؤقتاً */
@@ -2966,6 +2968,29 @@
         overlay = null;
         if (live) live.paused = false;
         if (from && from !== 'tut') view = from;
+        render();
+    }
+    function overlayHTML() {
+        if (overlay && overlay.kind === 'reset') return resetOverlayHTML();
+        return tutOverlayHTML();
+    }
+    function resetOverlayHTML() {
+        return '<div class="mod-ovl"><div class="mod-ovl-card">' +
+            '<div class="mod-between"><div class="mod-h2" style="margin:0">' + ico('brain') + ' تغيير الفريق</div>' +
+            '<button class="mod-icon-btn" data-act="tut-close" aria-label="إلغاء">✕</button></div>' +
+            '<p class="mod-p" style="margin:10px 0 4px">لو كملت، هتسيب ' + esc(state ? clubName(state.clubId) : 'الفريق') + ' وتبدأ من الأول: موسم ١، ميزانية البداية، من غير لاعيبة ولا نتايج ولا دبلومة.</p>' +
+            '<div class="mod-warn">كل تقدمك في الكارير ده هيتمسح ومش هينفع ترجعه.</div>' +
+            '<button class="mod-btn danger" data-act="reset-confirm" style="margin-top:12px">' + ico('ball') + ' أيوه، ابدأ من الأول</button>' +
+            '<button class="mod-btn ghost" data-act="tut-close" style="margin-top:8px">لأ، رجّعني</button>' +
+            '</div></div>';
+    }
+    function doReset() {
+        try { if (window.localStorage) window.localStorage.removeItem(SAVE_KEY); } catch (e) { }
+        try { if (bridge && bridge.set) bridge.set(''); } catch (e) { }
+        if (live) { if (live.timer) clearInterval(live.timer); live = null; }
+        crowdStop(); stopSpeech(); stopAudio();
+        state = null; fixturesCache = null; press = null; toast = '';
+        overlay = null; view = 'start'; lastView = '';
         render();
     }
     function tutOverlayHTML() {
@@ -3033,6 +3058,8 @@
         }
         if (act === 'go') { go(btn.getAttribute('data-view')); return; }
         if (act === 'help') { openTut(); return; }
+        if (act === 'settings') { overlay = { kind: 'reset', from: view }; if (live) live.paused = true; render(); return; }
+        if (act === 'reset-confirm') { doReset(); return; }
         if (act === 'tut-close') { closeTut(); return; }
         if (act === 'tut-step') { if (overlay) overlay.step = parseInt(btn.getAttribute('data-i'), 10) || 0; render(); return; }
         if (act === 'tut-prev') { if (overlay) overlay.step = Math.max(0, (overlay.step || 0) - 1); render(); return; }
