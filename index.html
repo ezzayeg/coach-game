@@ -334,6 +334,17 @@
 .mod-av.FW{background:linear-gradient(160deg,#ffb3a1,#e0664f)}
 
 .mod-table{direction:rtl}
+
+.mod-live{position:relative;overflow:hidden}
+.mod-live .mod-scene{position:absolute;inset:0;width:100%;height:100%;opacity:.5;pointer-events:none}
+.mod-live:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,17,29,.55),rgba(6,17,29,.72));pointer-events:none}
+.mod-live-in{position:relative;z-index:1}
+.mod-pitch{background:
+  repeating-linear-gradient(90deg,rgba(255,255,255,.045) 0 26px,rgba(0,0,0,0) 26px 52px),
+  radial-gradient(120% 100% at 50% 0%,#175c33,#0a2c1b);
+  border-color:#2f7a52;position:relative;overflow:hidden}
+.mod-pitch:before{content:"";position:absolute;inset-inline-start:50%;top:0;bottom:0;width:1px;background:rgba(255,255,255,.10)}
+.mod-h2 svg{vertical-align:-3px;margin-inline-end:4px}
 .mod-fac .v small{font-size:10px;font-weight:700;color:#9db6d4;margin-inline-start:5px}
 
 `;
@@ -805,7 +816,7 @@
     var press = null;
     /* نسخة اللعبة الحية: أي تحديث ننشره بيوصل للتطبيق من غير ما حد ينزّل APK */
     var LIVE_URL = 'https://ezzayeg.github.io/coach-game/';
-    var APP_BUILD = '2026-12-13.3';
+    var APP_BUILD = '2026-12-13.4';
     var offlineNote = false;
     var updateInfo = null;
 
@@ -2371,7 +2382,7 @@
     function viewTable() {
         var rows = tableRows();
         var lg = myLeague(), tn = tierName(state.league, state.tier);
-        var h = '<div class="mod-card"><div class="mod-between"><div class="mod-h2" style="margin:0">جدول ' + esc(tn) + '</div>' +
+        var h = '<div class="mod-card"><div class="mod-between"><div class="mod-h2" style="margin:0">' + trophySVG(20) + ' جدول ' + esc(tn) + '</div>' +
             '<span class="mod-chip gold">' + esc(lg.name) + '</span></div>' +
             '<div class="mod-note" style="margin:0 0 10px">الجولة ' + bd(state.week + 1) + ' من ' + bd(fixtures().length) + ' · ' +
             (state.tier === 1 ? 'الأول بطل، وآخر اتنين بيهبطوا' : 'الأول والثاني بيصعدوا، وآخر اتنين بيهبطوا للدرجة اللي تحت') + '</div>' +
@@ -3245,6 +3256,45 @@
         save(); render();
     }
 
+    /* خلفية ملعب مرسومة: سما، كشافات، مدرجات بجمهور، ونجيل بخطوط */
+    function stadiumScene() {
+        var dots = '', i;
+        for (i = 0; i < 70; i++) {
+            var x = (7 + i * 13.4) % 392, y = 28 + ((i * 7) % 20);
+            var c = ['#ffd98a', '#8fd3ff', '#7ff0c4', '#ffb3a1'][i % 4];
+            dots += '<circle cx="' + x.toFixed(0) + '" cy="' + y + '" r="1.7" fill="' + c + '" opacity="' + (0.16 + (i % 3) * 0.13).toFixed(2) + '"/>';
+        }
+        var stripes = '';
+        for (i = 0; i < 8; i++) {
+            if (i % 2) continue;
+            stripes += '<rect x="' + (i * 50) + '" y="66" width="50" height="84" fill="#0f4529" opacity=".55"/>';
+        }
+        return '<svg class="mod-scene" viewBox="0 0 400 150" preserveAspectRatio="none" aria-hidden="true">' +
+            '<defs>' +
+            '<linearGradient id="sc-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1d31"/><stop offset="1" stop-color="#14405f"/></linearGradient>' +
+            '<linearGradient id="sc-grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16562f"/><stop offset="1" stop-color="#082e1b"/></linearGradient>' +
+            '</defs>' +
+            '<rect width="400" height="150" fill="url(#sc-sky)"/>' +
+            '<circle cx="52" cy="6" r="30" fill="#ffd98a" opacity=".16"/>' +
+            '<circle cx="348" cy="6" r="30" fill="#ffd98a" opacity=".16"/>' +
+            '<rect x="0" y="20" width="400" height="48" fill="#0c2942"/>' +
+            '<rect x="0" y="20" width="400" height="6" fill="#12395a"/>' +
+            dots +
+            '<rect x="0" y="66" width="400" height="84" fill="url(#sc-grass)"/>' + stripes +
+            '<g stroke="#8fe3b4" stroke-width="1.4" fill="none" opacity=".45">' +
+            '<path d="M0 68 H400"/>' +
+            '<ellipse cx="200" cy="112" rx="52" ry="24"/>' +
+            '<rect x="120" y="66" width="160" height="26"/>' +
+            '</g>' +
+            '<circle cx="200" cy="112" r="2.4" fill="#eaf7ee" opacity=".6"/>' +
+            '</svg>';
+    }
+    function trophySVG(size) {
+        var w = size || 22;
+        return '<svg width="' + w + '" height="' + w + '" viewBox="0 0 24 24" fill="none" stroke="#ffd88a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<path d="M7 4h10v5a5 5 0 01-10 0z"/><path d="M7 5H4.5a2.5 2.5 0 002.5 5M17 5h2.5a2.5 2.5 0 01-2.5 5"/>' +
+            '<path d="M12 14v3M9 20h6M10 17h4"/></svg>';
+    }
     function evIcon(type) {
         if (type === 'goal') return '⚽';
         if (type === 'yellow') return '🟨';
@@ -3281,7 +3331,7 @@
     function viewMatch() {
         if (!live) return viewHub();
         var te = tacticEffect();
-        var h = '<div class="mod-live">' +
+        var h = '<div class="mod-live">' + stadiumScene() + '<div class="mod-live-in">' +
             '<div class="mod-live-top"><span class="mod-chip gold">الجولة ' + bd(live.md + 1) + '</span>' +
             '<span class="mod-clock' + (live.paused ? ' paused' : '') + '">' + bd(live.min) + '<i>\'</i></span>' +
             '<span class="mod-chip ' + (live.min > 45 ? 'green' : '') + '">' + (live.min <= 45 ? 'الشوط الأول' : 'الشوط الثاني') + '</span></div>' +
@@ -3293,7 +3343,7 @@
             '<div class="mod-bar" style="height:8px"><i style="width:' + pct(live.min / 90 * 100) + '%"></i></div>' +
             '<div class="mod-live-stats"><span>تسديدات ' + bd(live.shots.h) + ' - ' + bd(live.shots.a) + '</span>' +
             '<span>استحواذ ' + bd(live.poss) + '%</span><span>الخطة ' + esc(styleTxt(state.style)) + '</span></div>' +
-            '</div>';
+            '</div></div>';
         if (live.flash) h += '<div class="mod-flash ' + live.flash.kind + '"><b>' + esc(live.flash.text) + '</b></div>';
         h += eventsCard();
         h += '<div class="mod-card"><div class="mod-between"><div class="mod-h2" style="margin:0">تعليمات من الدكة</div>' +
