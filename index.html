@@ -894,7 +894,7 @@
     var press = null;
     /* نسخة اللعبة الحية: أي تحديث ننشره بيوصل للتطبيق من غير ما حد ينزّل APK */
     var LIVE_URL = 'https://ezzayeg.github.io/coach-game/';
-    var APP_BUILD = '2026-12-13.12';
+    var APP_BUILD = '2026-12-13.13';
     var offlineNote = false;
     var updateInfo = null;
 
@@ -2259,7 +2259,7 @@
             tile('table', 'table', 'الترتيب', 'المركز ' + mr.pos) +
             tile('scorers', 'target', 'الهدافين', 'أحسن هدافين') +
             tile('fixtures', 'calendar', 'الجدول', 'كل الجولات') +
-            tile('dressing', 'heart', 'غرفة اللبس', 'الخلافات والزعلانين') +
+            tile('dressing', 'heart', 'غرفة اللبس', 'الخلافات') +
             (state.jobOffer ? tile('job', 'stadium', 'عرض تدريب', clubName(state.jobOffer.clubId)) : '') +
             '</div>';
         h += econCard();
