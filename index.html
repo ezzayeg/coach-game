@@ -894,7 +894,7 @@
     var press = null;
     /* نسخة اللعبة الحية: أي تحديث ننشره بيوصل للتطبيق من غير ما حد ينزّل APK */
     var LIVE_URL = 'https://ezzayeg.github.io/coach-game/';
-    var APP_BUILD = '2026-12-13.13';
+    var APP_BUILD = '2026-12-13.14';
     var offlineNote = false;
     var updateInfo = null;
 
@@ -1913,16 +1913,17 @@
     function stopSpeech() { try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { } }
 
     /* ================= صوت المعلّق: مقاطع مسجّلة بتشتغل ورا بعض ================= */
-    var VOICE = { dir: 'voice/', keys: null, data: null, cur: null, seq: 0, unlocked: false, last: '', tts: 0, clips: 0 };
+    var VOICE = { dir: 'voice2/', keys: null, data: null, cur: null, seq: 0, unlocked: false, last: '', tts: 0, clips: 0 };
     function loadVoiceKeys() {
+        /* مفاتيح مجموعة بليغ الجديدة (110 مقطع) + المجموعة القديمة لأسماء الأندية واللاعبين */
         try {
             if (!window.fetch) { loadVoiceData(); return; }
             fetch(VOICE.dir + 'index.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
                 if (j && j.keys && j.keys.length) {
                     VOICE.keys = {};
                     j.keys.forEach(function (k) { VOICE.keys[k] = 1; });
-                } else { loadVoiceData(); }
-            }).catch(function () { loadVoiceData(); });
+                }
+            }).catch(function () { }).then(function () { loadVoiceData(); });
         } catch (e) { loadVoiceData(); }
     }
     /* لو ملفات voice/ مش موجودة (مثلاً الصفحة مش بتخدم الفولدر)، بنحمّل نسخة base64 */
@@ -1941,13 +1942,14 @@
     /* مجموعة بليغ الششتاوي (voice2) الأول، ولو مش موجودة نرجع للمجموعة القديمة */
     function loadVoiceData() {
         if (window.VOICE_DATA) { VOICE.data = window.VOICE_DATA; return; }
-        loadChunks('voice2-data-', 8, function () {
-            if (window.VOICE_DATA) { VOICE.data = window.VOICE_DATA; return; }
-            loadChunks('voice-data-', 8, function () { if (window.VOICE_DATA) VOICE.data = window.VOICE_DATA; });
-        });
+        loadChunks('voice-data-', 8, function () { if (window.VOICE_DATA) VOICE.data = window.VOICE_DATA; });
     }
     function hasVoice(k) { return !!((VOICE.keys && VOICE.keys[k]) || (VOICE.data && VOICE.data[k])); }
-    function voiceSrc(k) { return (VOICE.data && VOICE.data[k]) ? VOICE.data[k] : (VOICE.dir + k + '.mp3'); }
+    function voiceSrc(k) {
+        /* مجموعة بليغ الجديدة أولوية على أي نسخة قديمة في الـbase64 */
+        if (VOICE.keys && VOICE.keys[k]) return VOICE.dir + k + '.mp3';
+        return (VOICE.data && VOICE.data[k]) ? VOICE.data[k] : (VOICE.dir + k + '.mp3');
+    }
     /* المتصفح بيمنع الصوت قبل أول لمسة: بنفتح القفل عند أول تفاعل */
     function unlockAudio() {
         if (VOICE.unlocked) return;
@@ -3079,7 +3081,7 @@
             if (mk === 'normal') { state.style = 'balanced'; live.tempo = 1; txt = 'توازن'; }
             if (mk === 'calm') { live.tempo = 0.8; txt = 'تهدئة ومسك الكورة'; }
             var te = tacticEffect();
-            announce([{ k: pickVariant('tactic', 1) || 'tactic_1' }], 'تعليمات: ' + txt, 'info', 1600);
+            announce([{ k: pickVariant('tactic', 10) || 'tactic_1' }], 'تعليمات: ' + txt, 'info', 1600);
             pushEvent({ type: 'tac', text: 'تعليمات: ' + txt, club: state.clubId, name: '', min: live.min });
             toast = 'التعليمات وصلت: ' + txt + ' — الهجوم ' + (te.attPct > 0 ? '+' : '') + te.attPct + '% والدفاع ' + (te.defPct > 0 ? '+' : '') + te.defPct + '%';
             save(); render(); return;
@@ -3108,7 +3110,7 @@
             state.lineup[idx] = iid;
             live.outId = null;
             toast = (inP ? inP.name.split(' ')[0] : 'لاعب') + ' دخل مكان ' + (outP ? outP.name.split(' ')[0] : 'لاعب');
-            announce([{ k: pickVariant('sub', 1) || 'sub_1' }], 'تبديل', 'info', 1500);
+            announce([{ k: pickVariant('sub', 10) || 'sub_1' }], 'تبديل', 'info', 1500);
             pushEvent({ type: 'sub', text: 'تبديل: ' + (inP ? inP.name : 'لاعب') + ' دخل مكان ' + (outP ? outP.name : 'لاعب'), club: state.clubId, name: '', min: live.min });
             save(); render(); return;
         }
@@ -3492,7 +3494,7 @@
         crowdStart(); crowdLevel(0.12);
         pushEvent({ type: 'kick', text: 'ضربة البداية — الماتش بدأ', club: null, name: '', min: 0 });
         render();
-        announce([{ k: pickVariant('start', 2) || 'start_1' }], 'الماتش بدأ — ضربة البداية', 'start', 1600);
+        announce([{ k: pickVariant('start', 10) || 'start_1' }], 'الماتش بدأ — ضربة البداية', 'start', 1600);
         var step = Math.max(50, Math.round(MATCH_SECONDS * 1000 / 90));
         if (live.timer) clearInterval(live.timer);
         live.timer = setInterval(tickMatch, step);
@@ -3511,7 +3513,7 @@
         if (live.min === 45) {
             pushEvent({ type: 'half', text: 'نهاية الشوط الأول — ' + live.hg + ' : ' + live.ag, club: null, name: '' });
             if (view === 'match') render();
-            announce([{ k: pickVariant('half', 2) || 'half_1' }], 'نهاية الشوط الأول — النتيجة ' + live.hg + ' : ' + live.ag, 'half', 2000);
+            announce([{ k: pickVariant('half', 10) || 'half_1' }], 'نهاية الشوط الأول — النتيجة ' + live.hg + ' : ' + live.ag, 'half', 2000);
             return;
         }
         simMinute(live.min);
@@ -3561,7 +3563,7 @@
         var nm = info.name;
         var mine = clubId === state.clubId;
         pushEvent({ type: 'goal', side: side, name: nm, pid: info.pid, club: clubId, text: 'جووول! ' + nm, min: min });
-        var vk = mine ? pickVariant('goal', 4) : pickVariant('against', 2);
+        var vk = mine ? pickVariant('goal', 10) : pickVariant('against', 10);
         var seq = vk ? [{ k: vk }] : [];
         crowdLevel(0.42);
         setTimeout(function () { crowdLevel(0.14); }, 2600);
@@ -3579,7 +3581,7 @@
             state.lineup = state.lineup.filter(function (x) { return x !== p.id; });
             sanitizeLineup();
         }
-        announce([{ k: (red ? pickVariant('red', 2) : pickVariant('yellow', 2)) || (red ? 'red_1' : 'yellow_1') }], (red ? 'طرد! ' : 'إنذار لـ') + p.name + ' — د ' + min, red ? 'red' : 'yellow', 1800);
+        announce([{ k: (red ? pickVariant('red', 10) : pickVariant('yellow', 10)) || (red ? 'red_1' : 'yellow_1') }], (red ? 'طرد! ' : 'إنذار لـ') + p.name + ' — د ' + min, red ? 'red' : 'yellow', 1800);
     }
     function endMatch() {
         if (live.timer) clearInterval(live.timer);
@@ -3607,7 +3609,7 @@
         var goals = goalsOf(live.md, live.index) || mineGoals;
         state.last = { home: live.home, away: live.away, hg: live.hg, ag: live.ag, md: live.md, index: live.index, comment: comment, goals: goals };
         state.pressDone = false;
-        var rk = pickVariant(kind, kind === 'win' ? 3 : kind === 'draw' ? 2 : 3) || null;
+        var rk = pickVariant(kind, 10) || null;
         var seq = rk ? [{ k: rk }] : [];
         var tIdx = pool.indexOf(comment);
         if (tIdx >= 0) seq.push({ k: 'talk_' + kind + '_' + tIdx });
@@ -3660,16 +3662,24 @@
     }
     var COMMENTATOR = 'بليغ الششتاوي';
     /* لو فيه أكتر من صيغة لنفس الجملة (goal_mine_1..4) بنختار واحدة عشوائية كل مرة */
+    var lastPick = {};
     function variantKeys(base, max) {
         var out = [];
-        for (var i = 1; i <= (max || 4); i++) if (hasVoice(base + '_' + i)) out.push(base + '_' + i);
+        for (var i = 1; i <= (max || 10); i++) if (hasVoice(base + '_' + i)) out.push(base + '_' + i);
         if (!out.length) ['a', 'b', 'c', 'd'].forEach(function (x) { if (hasVoice(base + '_' + x)) out.push(base + '_' + x); });
         return out;
     }
+    /* اختيار عشوائي من النسخ، من غير ما يتكرر نفس المقطع مرتين ورا بعض */
     function pickVariant(base, max) {
         var ks = variantKeys(base, max);
         if (!ks.length) return hasVoice(base) ? base : null;
-        return ks[Math.floor(Math.random() * ks.length)];
+        if (ks.length === 1) { lastPick[base] = ks[0]; return ks[0]; }
+        var prev = lastPick[base];
+        var pool = ks.filter(function (k) { return k !== prev; });
+        if (!pool.length) pool = ks;
+        var pick = pool[Math.floor(Math.random() * pool.length)];
+        lastPick[base] = pick;
+        return pick;
     }
     function evIcon(type) {
         if (type === 'goal') return '⚽';

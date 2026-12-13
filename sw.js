@@ -1,5 +1,5 @@
 /* الكاش: الملفات الثابتة من الكاش، والصفحة نفسها من الشبكة الأول عشان أي تحديث يوصل فورًا */
-var CACHE = 'coach-v4';
+var CACHE = 'coach-v5';
 var SHELL = ['./', './index.html', './version.json'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
