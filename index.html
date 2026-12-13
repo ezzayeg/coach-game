@@ -345,6 +345,32 @@
   border-color:#2f7a52;position:relative;overflow:hidden}
 .mod-pitch:before{content:"";position:absolute;inset-inline-start:50%;top:0;bottom:0;width:1px;background:rgba(255,255,255,.10)}
 .mod-h2 svg{vertical-align:-3px;margin-inline-end:4px}
+
+/* ===== عرضي: أيقونات مربعة كبيرة وشاشة ماتش بعمودين ===== */
+.mod-tile{min-height:96px}
+.mod-tile i svg{width:26px;height:26px}
+@media (orientation:landscape){
+  .mod-wrap{max-width:980px;padding:0 22px}
+  .mod-top{max-width:980px;padding:10px 22px 8px}
+  .mod-grid{grid-template-columns:repeat(4,1fr);gap:12px}
+  .mod-tile{min-height:118px;padding:16px;border-radius:18px}
+  .mod-tile i svg{width:34px;height:34px}
+  .mod-tile b{font-size:14.5px}
+  .mod-tile span{font-size:11.5px}
+  .mod-lg-grid{grid-template-columns:repeat(3,1fr)}
+  .mod-match-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+  .mod-match-cols .mod-card{margin-bottom:0}
+  .mod-live{margin-bottom:12px}
+  .mod-sb-score b{font-size:46px}
+  .mod-clock{font-size:28px;padding:4px 18px}
+  .mod-hero h1{font-size:44px}
+  .mod-stats{gap:12px}
+  .mod-stat b{font-size:20px}
+  .mod-ovl{align-items:center;padding:18px}
+  .mod-ovl-card{border-radius:20px;max-width:760px}
+  .mod-table{font-size:13.5px}
+}
+@media (orientation:portrait) and (min-width:520px){ .mod-wrap{max-width:560px} }
 .mod-fac .v small{font-size:10px;font-weight:700;color:#9db6d4;margin-inline-start:5px}
 
 `;
@@ -868,7 +894,7 @@
     var press = null;
     /* نسخة اللعبة الحية: أي تحديث ننشره بيوصل للتطبيق من غير ما حد ينزّل APK */
     var LIVE_URL = 'https://ezzayeg.github.io/coach-game/';
-    var APP_BUILD = '2026-12-13.9';
+    var APP_BUILD = '2026-12-13.10';
     var offlineNote = false;
     var updateInfo = null;
 
@@ -3668,7 +3694,7 @@
             '<span>استحواذ ' + bd(live.poss) + '%</span><span>الخطة ' + esc(styleTxt(state.style)) + '</span></div>' +
             '</div></div>';
         if (live.flash) h += '<div class="mod-flash ' + live.flash.kind + '"><b>' + esc(live.flash.text) + '</b></div>';
-        h += eventsCard();
+        h += '<div class="mod-match-cols">' + eventsCard() + '</div>';
         h += '<div class="mod-card"><div class="mod-between"><div class="mod-h2" style="margin:0">تعليمات من الدكة</div>' +
             '<span class="mod-chip gold">' + fdir(state.formation) + '</span></div>' +
             '<div class="mod-note">مفيش حدود: غيّر التشكيل والتكتيك واللاعيبة وقت ما تحب. التغيير بيسري على المحاكاة من الدقيقة اللي بعدها.</div>';
@@ -3838,6 +3864,7 @@
             setTimeout(checkVersion, 900);
         }
         host.className = 'mod-root';
+        try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () { }); } catch (e) { }
         host.setAttribute('dir', 'rtl');
         host.setAttribute('lang', 'ar');
         if (!document.getElementById('mod-style')) {
