@@ -894,7 +894,7 @@
     var press = null;
     /* نسخة اللعبة الحية: أي تحديث ننشره بيوصل للتطبيق من غير ما حد ينزّل APK */
     var LIVE_URL = 'https://ezzayeg.github.io/coach-game/';
-    var APP_BUILD = '2026-12-13.10';
+    var APP_BUILD = '2026-12-13.11';
     var offlineNote = false;
     var updateInfo = null;
 
@@ -3694,7 +3694,7 @@
             '<span>استحواذ ' + bd(live.poss) + '%</span><span>الخطة ' + esc(styleTxt(state.style)) + '</span></div>' +
             '</div></div>';
         if (live.flash) h += '<div class="mod-flash ' + live.flash.kind + '"><b>' + esc(live.flash.text) + '</b></div>';
-        h += '<div class="mod-match-cols">' + eventsCard() + '</div>';
+        h += '<div class="mod-match-cols">' + eventsCard();
         h += '<div class="mod-card"><div class="mod-between"><div class="mod-h2" style="margin:0">تعليمات من الدكة</div>' +
             '<span class="mod-chip gold">' + fdir(state.formation) + '</span></div>' +
             '<div class="mod-note">مفيش حدود: غيّر التشكيل والتكتيك واللاعيبة وقت ما تحب. التغيير بيسري على المحاكاة من الدقيقة اللي بعدها.</div>';
@@ -3710,7 +3710,7 @@
         h += '<button class="mod-btn small ghost" style="width:100%" data-act="mi" data-k="def">اقفل وراك والعب على المرتدة</button>';
         h += '<button class="mod-btn small ghost" style="width:100%" data-act="mi" data-k="calm">تهدئة: امسك الكورة وقلّل المخاطرة</button>';
         h += '<button class="mod-btn small ghost" style="width:100%" data-act="mi" data-k="normal">رجّع التوازن</button>';
-        h += '</div>';
+        h += '</div></div>';
         var bench = state.squad.filter(function (p) { return state.lineup.indexOf(p.id) < 0 && !p.inj; });
         h += '<div class="mod-card"><div class="mod-between"><div class="mod-h2" style="margin:0">التبديلات</div>' +
             '<span class="mod-chip">' + (live.outId ? 'اختار اللي داخل' : 'اختار اللي خارج الأول') + '</span></div><div class="mod-list">';
