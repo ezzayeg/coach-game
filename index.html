@@ -471,6 +471,29 @@
 .pr-eff span.down{color:#ffb3a1;border-color:#7a3a34}
 .pr-actions{margin-top:4px;opacity:1;transition:opacity .3s}
 .pr-actions.pr-hide{opacity:0;pointer-events:none}
+/* عرضي: المشهد يبقى عمودين — المنصة على جنب والحوار على الجنب التاني */
+@media (orientation:landscape){
+  .pr-scene{display:grid;grid-template-columns:minmax(210px,38%) 1fr;align-items:stretch}
+  .pr-room{inset-inline-end:auto;width:38%}
+  .pr-stage{grid-column:1;grid-row:1;padding:10px 8px 4px;justify-content:center}
+  .pr-coach{width:70px;height:54px}
+  .pr-coach .hd{width:26px;height:26px;margin-inline-start:-13px}
+  .pr-coach .bd{width:56px;height:32px;margin-inline-start:-28px}
+  .pr-coach .tie{width:7px;height:22px;margin-inline-start:-3px}
+  .pr-podium{width:116px;height:36px}
+  .pr-podium span{font-size:9.5px}
+  .pr-mics{top:-16px;gap:42px}
+  .pr-mic{height:17px}
+  .pr-dialog{grid-column:2;grid-row:1;padding:8px 10px 10px;gap:6px;justify-content:center}
+  .pr-bubble{padding:7px 10px;border-radius:12px}
+  .pr-who{font-size:9.5px;margin-bottom:2px}
+  .pr-txt{font-size:12.5px;line-height:1.5;min-height:0}
+  .pr-opt.mod-answer{padding:7px 10px;font-size:12px;line-height:1.45}
+  .pr-opt .mod-note{margin-top:2px!important;font-size:10px}
+  .pr-eff span{font-size:9.5px;padding:2px 7px}
+  .pr-hint{font-size:9px;margin:0}
+  .pr-actions .mod-btn{padding:9px 12px;font-size:13px}
+}
 @media (prefers-reduced-motion:reduce){
   .pr-room,.pr-head,.pr-flash,.pr-coach{animation:none!important}
   .mod-wrap.view-in,.mod-wrap.view-in > .mod-card,.mod-ovl,.pr-jour,.pr-coachsay{animation:none!important}
@@ -996,7 +1019,7 @@
     var press = null;
     /* نسخة اللعبة الحية: أي تحديث ننشره بيوصل للتطبيق من غير ما حد ينزّل APK */
     var LIVE_URL = 'https://ezzayeg.github.io/coach-game/';
-    var APP_BUILD = '2026-12-13.15';
+    var APP_BUILD = '2026-12-14.18';
     var offlineNote = false;
     var updateInfo = null;
 
@@ -3796,7 +3819,7 @@
         CROWD = { ctx: null, gain: null, on: false };
     }
     /* ================= الماتش الحي: ٩٠ دقيقة في ١٥ ثانية حقيقية ================= */
-    var MATCH_SECONDS = 15;
+    var MATCH_SECONDS = 30;
     var live = null;
 
     function startMatch() {
