@@ -187,6 +187,7 @@
   font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;padding:4px}
 .mod-seg button.on{background:linear-gradient(160deg,#f0cf7c,#d9a93f);border-color:#f0cf7c;color:#241a05;font-weight:800}
 .mod-footer{text-align:center;font-size:10.5px;color:#5d7a6b;padding:16px 8px 0;line-height:1.6}
+.mod-build bdi{unicode-bidi:isolate;direction:ltr}
 .mod-build{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;background:#0f2036;border:1px solid #24405f;color:#8ea3c0;font-size:10px;letter-spacing:.3px;direction:ltr}
 
 .mod-slot{display:flex;align-items:center;gap:8px;margin-bottom:10px}
@@ -2425,7 +2426,7 @@
         var lg = leagueById(pickLg);
         var h = '<div class="mod-hero"><div class="mod-hero-badge">' + ico('ball') + '</div><h1>مدرب</h1>' +
             '<p>مدرب بيحاول يطلع فريقه درجة أعلى، وفي نفس الوقت بيدرّس دبلومة تدريب. محاضرات، امتحانات، ماتشات، وانتقالات — ووقتك مش كفاية لكل حاجة.</p>'
-            + '<div class="mod-build" id="mod-build">نسخة ' + esc(APP_BUILD) + '</div></div>';
+            + '<div class="mod-build" id="mod-build">نسخة <bdi dir="ltr">' + esc(APP_BUILD) + '</bdi></div></div>';
         h += '<div class="mod-card"><div class="mod-h2">١) اختار الدوري</div>' +
             '<div class="mod-lg-grid">' + LEAGUES.map(function (l) {
                 return '<button class="mod-lg' + (pickLg === l.id ? ' on' : '') + '" data-act="pickleague" data-id="' + l.id + '">' +
