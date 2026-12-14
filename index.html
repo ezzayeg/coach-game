@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#060b16">
+<link rel="manifest" href="manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>مدرب — لعبة إدارة فريق في الدوري المصري</title>
 <style>html,body{margin:0;padding:0;background:#060b16;min-height:100%}</style>
 </head>
@@ -181,6 +187,7 @@
   font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;padding:4px}
 .mod-seg button.on{background:linear-gradient(160deg,#f0cf7c,#d9a93f);border-color:#f0cf7c;color:#241a05;font-weight:800}
 .mod-footer{text-align:center;font-size:10.5px;color:#5d7a6b;padding:16px 8px 0;line-height:1.6}
+.mod-build{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;background:#0f2036;border:1px solid #24405f;color:#8ea3c0;font-size:10px;letter-spacing:.3px;direction:ltr}
 
 .mod-slot{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 .mod-slot b{font-size:13px}
@@ -1023,7 +1030,7 @@
     var press = null;
     /* نسخة اللعبة الحية: أي تحديث ننشره بيوصل للتطبيق من غير ما حد ينزّل APK */
     var LIVE_URL = 'https://ezzayeg.github.io/coach-game/';
-    var APP_BUILD = '2026-12-14.19';
+    var APP_BUILD = '2026-12-14.20';
     var offlineNote = false;
     var updateInfo = null;
 
@@ -2441,7 +2448,8 @@
             '<p class="mod-p">اكتب اسم فريقك، وهتبدأ من ' + esc(lg.t2) + ' في ' + esc(lg.name) + ' بميزانية صغيرة، والهدف إنك تصعد.</p>' +
             '<input class="mod-input" id="custom-name" maxlength="24" placeholder="اسم الفريق" value="">' +
             '<button class="mod-btn primary" data-act="pick-custom">ابدأ بفريقي</button></div>';
-        h += '<div class="mod-footer">اللعبة بتتحفظ على جهازك تلقائيًا.<br>الأسماء والنتايج من وحي الخيال.</div>';
+        h += '<div class="mod-footer">اللعبة بتتحفظ على جهازك تلقائيًا.<br>الأسماء والنتايج من وحي الخيال.'
+            + '<br><span id="mod-build" class="mod-build">نسخة ' + esc(APP_BUILD) + '</span></div>';
         return h;
     }
 
@@ -3441,7 +3449,7 @@
             if (!state.muted) playSeq([{ k: 'ui_voice_on' }], 'الصوت شغال. أنا المعلّق بتاعك.');
             return;
         }
-        if (act === 'reload') { try { location.reload(); } catch (e) { } return; }
+        if (act === 'reload') { hardUpdate(); return; }
         if (act === 'pickleague') { pickLg = btn.getAttribute('data-id'); render(); return; }
         if (act === 'pick') {
             var id = btn.getAttribute('data-id');
@@ -4297,21 +4305,181 @@
             }
         } catch (e) { }
     }
+    var SW_CACHE = 'coach-v7';
+    function purgeOldCaches() {
+        try {
+            if (!window.caches || !caches.keys) return;
+            caches.keys().then(function (keys) {
+                keys.forEach(function (k) {
+                    if (k !== SW_CACHE) { try { caches.delete(k); } catch (e) { } }
+                });
+            }).catch(function () { });
+        } catch (e) { }
+    }
+    /* تحديث نضيف: امسح الكاش، شيل الـservice worker القديم، وارجع حمّل من الشبكة */
+    function hardUpdate() {
+        try {
+            purgeOldCaches();
+            if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+                navigator.serviceWorker.getRegistrations().then(function (rs) {
+                    var jobs = rs.map(function (r) { try { return r.unregister(); } catch (e) { return null; } });
+                    Promise.all(jobs).then(function () { location.reload(); }, function () { location.reload(); });
+                }).catch(function () { location.reload(); });
+                return;
+            }
+        } catch (e) { }
+        try { location.reload(); } catch (e) { }
+    }
     function registerSW() {
+        purgeOldCaches();
         try {
             if (!('serviceWorker' in navigator)) return;
-            if (location.protocol !== 'https:') return;
-            navigator.serviceWorker.register('sw.js').catch(function () { });
+            if (!window.isSecureContext) return;
+            var hadController = !!navigator.serviceWorker.controller;
+            navigator.serviceWorker.register('sw.js?b=' + encodeURIComponent(APP_BUILD), { updateViaCache: 'none' }).then(function (reg) {
+                try { reg.update(); } catch (e) { }
+                try {
+                    reg.addEventListener('updatefound', function () {
+                        var nw = reg.installing;
+                        if (!nw) return;
+                        nw.addEventListener('statechange', function () {
+                            if (nw.state === 'installed' && reg.waiting) {
+                                try { reg.waiting.postMessage('skipWaiting'); } catch (e) { }
+                            }
+                        });
+                    });
+                } catch (e) { }
+            }).catch(function () { });
+            navigator.serviceWorker.addEventListener('controllerchange', function () {
+                if (!hadController) return;
+                try {
+                    if (sessionStorage.getItem('mod.swreload') === '1') return;
+                    sessionStorage.setItem('mod.swreload', '1');
+                } catch (e) { }
+                try { location.reload(); } catch (e) { }
+            });
         } catch (e) { }
     }
     function checkVersion() {
         try {
             if (!window.fetch) return;
-            fetch('version.json?t=' + Date.now()).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+            fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
                 if (j && j.build && j.build !== APP_BUILD) { updateInfo = j; if (host) render(); }
             }).catch(function () { });
         } catch (e) { }
     }
+    /* ================= الاتجاه الأفقي + الحفظ عند الخروج ================= */
+    var ORI = { rot: null, fsAsked: false };
+    function isTouchPhone() {
+        try {
+            var coarse = window.matchMedia && window.matchMedia('(pointer:coarse)').matches;
+            var w = window.innerWidth || 0, h = window.innerHeight || 0;
+            return !!coarse && Math.min(w, h) < 900;
+        } catch (e) { return false; }
+    }
+    function inPortrait() {
+        var w = window.innerWidth || 0, h = window.innerHeight || 0;
+        if (w && h && Math.abs(w - h) > 12) return h > w;
+        try {
+            if (screen.orientation && typeof screen.orientation.type === 'string' && screen.orientation.type) {
+                return screen.orientation.type.indexOf('portrait') === 0;
+            }
+        } catch (e) { }
+        return h > w;
+    }
+    function tryLockLandscape() {
+        try {
+            if (!screen.orientation || !screen.orientation.lock) return false;
+            var r = screen.orientation.lock('landscape');
+            if (r && r.catch) r.catch(function () { });
+            return true;
+        } catch (e) { return false; }
+    }
+    /* القفل الحقيقي في كروم بيحتاج Fullscreen — بنطلبه مرة واحدة وبس، وبعد أول لمسة */
+    function ensureFullscreen() {
+        if (ORI.fsAsked) return;
+        ORI.fsAsked = true;
+        try {
+            var el = document.documentElement;
+            var fn = el.requestFullscreen || el.webkitRequestFullscreen || el.webkitRequestFullScreen;
+            if (!fn) { tryLockLandscape(); return; }
+            var r;
+            try { r = fn.call(el, { navigationUI: 'hide' }); } catch (e2) { r = fn.call(el); }
+            if (r && r.then) r.then(function () { tryLockLandscape(); }, function () { tryLockLandscape(); });
+            else setTimeout(tryLockLandscape, 120);
+        } catch (e) { }
+    }
+    function rotNode() {
+        if (ORI.rot && ORI.rot.parentNode) return ORI.rot;
+        if (!document.getElementById('mod-rot-style')) {
+            var st = document.createElement('style');
+            st.id = 'mod-rot-style';
+            st.textContent = '@keyframes modRotPhone{0%,40%{transform:rotate(0deg)}65%,100%{transform:rotate(-90deg)}}'
+                + '.mod-rot{position:fixed;inset:0;z-index:99999;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;'
+                + 'background:radial-gradient(120% 90% at 50% 0%,#16294a 0%,#0b1526 55%,#060b16 100%);color:#eef4fb;'
+                + 'font-family:"Noto Kufi Arabic","Segoe UI",Tahoma,Arial,sans-serif;text-align:center;padding:24px;direction:rtl}'
+                + '.mod-rot.on{display:flex}'
+                + '.mod-rot .ph{width:62px;height:98px;border:3px solid #e8c46a;border-radius:14px;position:relative;'
+                + 'animation:modRotPhone 2.4s ease-in-out infinite;transform-origin:50% 50%}'
+                + '.mod-rot .ph:after{content:"";position:absolute;left:16px;right:16px;bottom:8px;height:3px;border-radius:2px;background:#e8c46a}'
+                + '.mod-rot b{font-size:17px;font-weight:800}'
+                + '.mod-rot span{font-size:12.5px;color:#9db0c8;line-height:1.7;max-width:290px}'
+                + '.mod-rot button{margin-top:4px;padding:11px 20px;border-radius:12px;border:1px solid #2d4f78;background:#16294a;'
+                + 'color:#eef4fb;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}';
+            document.head.appendChild(st);
+        }
+        var d = document.createElement('div');
+        d.className = 'mod-rot';
+        d.setAttribute('dir', 'rtl');
+        d.innerHTML = '<div class="ph"></div><b>لف الموبايل عشان تلعب</b>'
+            + '<span>اللعبة معمولة بالعرض. لف الموبايل أفقي وكمّل، أو دوس «حاول تاني» لو الشاشة لسه واقفة.</span>'
+            + '<button type="button">حاول تاني</button>';
+        var btn = d.querySelector('button');
+        if (btn) btn.addEventListener('click', function () { ensureFullscreen(); tryLockLandscape(); setTimeout(syncRot, 250); });
+        document.body.appendChild(d);
+        ORI.rot = d;
+        return d;
+    }
+    function syncRot() {
+        try {
+            var show = isTouchPhone() && inPortrait() && !!host;
+            var d = rotNode();
+            if (show) d.classList.add('on'); else d.classList.remove('on');
+        } catch (e) { }
+    }
+    function setupOrientation() {
+        tryLockLandscape();
+        syncRot();
+        try {
+            if (screen.orientation && screen.orientation.addEventListener) {
+                screen.orientation.addEventListener('change', function () { tryLockLandscape(); syncRot(); });
+            }
+        } catch (e) { }
+        try { window.addEventListener('orientationchange', function () { setTimeout(function () { tryLockLandscape(); syncRot(); }, 150); }); } catch (e) { }
+        try { window.addEventListener('resize', syncRot); } catch (e) { }
+        try {
+            var once = function () {
+                try {
+                    if (isTouchPhone() && inPortrait()) { ensureFullscreen(); tryLockLandscape(); }
+                } catch (e) { }
+                setTimeout(syncRot, 200);
+                try { document.removeEventListener('pointerdown', once, true); } catch (e) { }
+                try { document.removeEventListener('touchstart', once, true); } catch (e) { }
+            };
+            document.addEventListener('pointerdown', once, true);
+            document.addEventListener('touchstart', once, true);
+        } catch (e) { }
+    }
+    function saveOnExit() { try { if (state) save(); } catch (e) { } }
+    try { window.addEventListener('pagehide', saveOnExit); } catch (e) { }
+    try { window.addEventListener('beforeunload', saveOnExit); } catch (e) { }
+    try {
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'hidden') saveOnExit();
+        });
+    } catch (e) { }
+    try { window.addEventListener('blur', saveOnExit); } catch (e) { }
+
     function mount(el, br) {
         host = el;
         bridge = br || null;
@@ -4325,7 +4493,7 @@
             setTimeout(checkVersion, 900);
         }
         host.className = 'mod-root';
-        try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () { }); } catch (e) { }
+        setupOrientation();
         host.setAttribute('dir', 'rtl');
         host.setAttribute('lang', 'ar');
         if (!document.getElementById('mod-style')) {
@@ -4352,6 +4520,7 @@
             view = 'start';
         }
         render();
+        saveOnExit();
     }
     /* التوافق مع الحفظ القديم: أي حقل جديد بيتولد لو مش موجود */
     function normalizeState(st) {
