@@ -175,6 +175,8 @@
 .mod-hint{font-size:11px;color:#8aa0bd;margin-top:8px;line-height:1.5}
 .mod-pdot .r{color:#8aa0bd;font-size:9.5px;margin-inline-start:3px}
 .mod-seg{display:flex;gap:6px;margin-top:10px}
+.mod-seg[data-group="form"]{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:6px}
+.mod-seg[data-group="form"] button{min-height:38px;font-size:12.5px;padding:0 6px}
 .mod-seg button{flex:1;min-height:44px;border-radius:12px;border:1px solid #26483a;background:#0f2318;color:#cfe0f2;
   font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;padding:4px}
 .mod-seg button.on{background:linear-gradient(160deg,#f0cf7c,#d9a93f);border-color:#f0cf7c;color:#241a05;font-weight:800}
@@ -1021,7 +1023,7 @@
     var press = null;
     /* نسخة اللعبة الحية: أي تحديث ننشره بيوصل للتطبيق من غير ما حد ينزّل APK */
     var LIVE_URL = 'https://ezzayeg.github.io/coach-game/';
-    var APP_BUILD = '2026-12-14.18';
+    var APP_BUILD = '2026-12-14.19';
     var offlineNote = false;
     var updateInfo = null;
 
@@ -1082,18 +1084,45 @@
         return st;
     }
 
+    /* الاختيار التلقائي: لكل مركز في التشكيلة الحالية بياخد الأعلى تقييم في المركز ده،
+       ولو المركز ناقص بياخد الأقرب (دفاع↔وسط↔هجوم)، وبيقول للمستخدم اختار مين وليه */
     function autoLineup(st) {
         var s = st || state;
-        var byPos = { GK: [], DF: [], MF: [], FW: [] };
-        s.squad.forEach(function (p) { if (!p.inj) byPos[p.pos].push(p); });
-        Object.keys(byPos).forEach(function (k) { byPos[k].sort(function (a, b) { return (b.rating + b.fit * 0.2) - (a.rating + a.fit * 0.2); }); });
         var sh = shapeOf(s);
-        var picks = [];
-        picks = picks.concat(byPos.GK.slice(0, 1), byPos.DF.slice(0, sh.DF), byPos.MF.slice(0, sh.MF), byPos.FW.slice(0, sh.FW));
-        var rest = s.squad.filter(function (p) { return !p.inj && picks.indexOf(p) < 0; })
-            .sort(function (a, b) { return b.rating - a.rating; });
-        while (picks.length < 11 && rest.length) picks.push(rest.shift());
+        var pool = s.squad.filter(function (p) { return !p.inj; });
+        var sc = function (p) { return p.rating + p.fit * 0.2; };
+        var byPos = { GK: [], DF: [], MF: [], FW: [] };
+        pool.forEach(function (p) { if (byPos[p.pos]) byPos[p.pos].push(p); });
+        Object.keys(byPos).forEach(function (k) { byPos[k].sort(function (a, b) { return sc(b) - sc(a); }); });
+        var near = { GK: [], DF: ['MF'], MF: ['DF', 'FW'], FW: ['MF'] };
+        var picks = [], notes = [];
+        var take = function (pos, n) {
+            for (var i = 0; i < n; i++) {
+                if (byPos[pos].length) { picks.push(byPos[pos].shift()); continue; }
+                var alt = null, cands = near[pos] || [];
+                for (var j = 0; j < cands.length; j++) { if (byPos[cands[j]].length) { alt = cands[j]; break; } }
+                if (alt) {
+                    var pl = byPos[alt].shift();
+                    picks.push(pl);
+                    notes.push(pl.name + ' في مركز ' + POS_AR[pos] + ' (أصله ' + POS_AR[alt] + ')');
+                }
+            }
+        };
+        take('GK', 1); take('DF', sh.DF); take('MF', sh.MF); take('FW', sh.FW);
+        if (picks.length < 11) {
+            var rest = pool.filter(function (p) { return picks.indexOf(p) < 0; }).sort(function (a, b) { return sc(b) - sc(a); });
+            while (picks.length < 11 && rest.length) {
+                var extra = rest.shift();
+                picks.push(extra);
+                notes.push(extra.name + ' كمالة عدد (' + POS_AR[extra.pos] + ')');
+            }
+        }
         s.lineup = picks.slice(0, 11).map(function (p) { return p.id; });
+        var firsts = picks.slice(0, 11).map(function (p) { return p.name.split(' ')[0]; });
+        return {
+            notes: notes,
+            summary: 'حارس + ' + sh.DF + ' دفاع + ' + sh.MF + ' وسط + ' + sh.FW + ' هجوم حسب ' + s.formation + ' — كلهم في مراكزهم (' + firsts.slice(0, 4).join('، ') + '…)'
+        };
     }
 
     function squadFor(clubId) {
@@ -1224,20 +1253,57 @@
         { t: 'بيرجع كله للدفاع وبيستنى الغلطة', style: 'def', press: 'high', tip: 'اضغطهم في ملعبهم وهاجم باستمرار' },
         { t: 'بيلعب هجومي متهور وبيهمل الدفاع', style: 'att', press: 'high', tip: 'اهجم عليهم من أول دقيقة' }
     ];
-    var FORMATIONS = ['4-3-3', '4-4-2', '3-5-2', '5-3-2'];
+    var FORMATIONS = ['4-3-3', '4-4-2', '4-2-3-1', '4-1-4-1', '3-5-2', '3-4-3', '5-3-2', '4-5-1', '3-6-1', '5-4-1'];
     var SHAPES = {
         '4-3-3': { DF: 4, MF: 3, FW: 3 },
         '4-4-2': { DF: 4, MF: 4, FW: 2 },
+        '4-2-3-1': { DF: 4, MF: 5, FW: 1 },
+        '4-1-4-1': { DF: 4, MF: 5, FW: 1 },
         '3-5-2': { DF: 3, MF: 5, FW: 2 },
-        '5-3-2': { DF: 5, MF: 3, FW: 2 }
+        '3-4-3': { DF: 3, MF: 4, FW: 3 },
+        '5-3-2': { DF: 5, MF: 3, FW: 2 },
+        '4-5-1': { DF: 4, MF: 5, FW: 1 },
+        '3-6-1': { DF: 3, MF: 6, FW: 1 },
+        '5-4-1': { DF: 5, MF: 4, FW: 1 }
+    };
+    /* خطوط الملعب بترتيبها الحقيقي من الدفاع للهجوم: ٤-٢-٣-١ يعني ٤ دفاع، ٢ وسط، ٣ وسط متقدم، ١ هجوم */
+    var LINES = {
+        '4-3-3': [{ pos: 'DF', n: 4 }, { pos: 'MF', n: 3 }, { pos: 'FW', n: 3 }],
+        '4-4-2': [{ pos: 'DF', n: 4 }, { pos: 'MF', n: 4 }, { pos: 'FW', n: 2 }],
+        '4-2-3-1': [{ pos: 'DF', n: 4 }, { pos: 'MF', n: 2 }, { pos: 'MF', n: 3 }, { pos: 'FW', n: 1 }],
+        '4-1-4-1': [{ pos: 'DF', n: 4 }, { pos: 'MF', n: 1 }, { pos: 'MF', n: 4 }, { pos: 'FW', n: 1 }],
+        '3-5-2': [{ pos: 'DF', n: 3 }, { pos: 'MF', n: 5 }, { pos: 'FW', n: 2 }],
+        '3-4-3': [{ pos: 'DF', n: 3 }, { pos: 'MF', n: 4 }, { pos: 'FW', n: 3 }],
+        '5-3-2': [{ pos: 'DF', n: 5 }, { pos: 'MF', n: 3 }, { pos: 'FW', n: 2 }],
+        '4-5-1': [{ pos: 'DF', n: 4 }, { pos: 'MF', n: 5 }, { pos: 'FW', n: 1 }],
+        '3-6-1': [{ pos: 'DF', n: 3 }, { pos: 'MF', n: 6 }, { pos: 'FW', n: 1 }],
+        '5-4-1': [{ pos: 'DF', n: 5 }, { pos: 'MF', n: 4 }, { pos: 'FW', n: 1 }]
     };
     var FORM_MOD = {
         '4-3-3': { att: 1.05, def: 0.97 },
         '4-4-2': { att: 1.0, def: 1.0 },
+        '4-2-3-1': { att: 1.03, def: 1.0 },
+        '4-1-4-1': { att: 0.99, def: 1.02 },
         '3-5-2': { att: 1.02, def: 1.0 },
-        '5-3-2': { att: 0.94, def: 1.06 }
+        '3-4-3': { att: 1.06, def: 0.95 },
+        '5-3-2': { att: 0.94, def: 1.06 },
+        '4-5-1': { att: 0.95, def: 1.04 },
+        '3-6-1': { att: 0.96, def: 1.03 },
+        '5-4-1': { att: 0.93, def: 1.07 }
     };
     function shapeOf(st) { var f = (st || state).formation; return SHAPES[f] || SHAPES['4-3-3']; }
+    function formLines(f) { return LINES[f] || LINES['4-3-3']; }
+    /* صفوف الملعب: كل خط في التشكيلة صف لوحده، من الهجوم (فوق) للدفاع، والحارس آخر صف */
+    function pitchRows(st) {
+        var rows = [], by = { GK: [], DF: [], MF: [], FW: [] };
+        (st || startersOf()).forEach(function (p) { if (by[p.pos]) by[p.pos].push(p); });
+        var lines = formLines(state.formation);
+        for (var i = lines.length - 1; i >= 0; i--) {
+            rows.push(by[lines[i].pos].splice(0, lines[i].n));
+        }
+        rows.push(by.GK.slice(0, 1));
+        return rows;
+    }
     function formMod(f) { return FORM_MOD[f] || FORM_MOD['4-3-3']; }
     /* الفرق بين التكتيك الحالي والتكتيك المتوازن — عشان المدرب يشوف تأثير قراره بالأرقام */
     function strengthWith(over) {
@@ -2541,19 +2607,18 @@
     function viewSquad() {
         sanitizeLineup();
         var st = startersOf();
-        var by = { FW: [], MF: [], DF: [], GK: [] };
-        st.forEach(function (p) { by[p.pos].push(p); });
         var h = '<div class="mod-card"><div class="mod-between"><div class="mod-h2" style="margin:0">التشكيلة الأساسية</div>' +
             '<span class="mod-chip ' + (st.length === 11 ? 'green' : 'red') + '">' + bd(st.length) + '/11</span></div>';
-        h += '<div class="mod-pitch">' + ['FW', 'MF', 'DF', 'GK'].map(function (k) {
-            if (!by[k].length) return '';
-            return '<div class="mod-line">' + by[k].map(function (p) {
+        h += '<div class="mod-pitch">' + pitchRows(st).map(function (row) {
+            if (!row.length) return '';
+            return '<div class="mod-line">' + row.map(function (p) {
                 return '<span class="mod-pdot" data-drag="' + p.id + '" data-drop="' + p.id + '">' + avatar(p) +
                     esc(p.name.split(' ')[0]) + ' ' + esc(p.name.split(' ').slice(1).join(' ')) +
                     '<span class="r">' + p.rating + '</span></span>';
             }).join('') + '</div>';
         }).join('') + '</div>';
         h += '<div class="mod-hint">اسحب أي لاعب من الملعب أو من القايمة وارميه على التاني — الاتنين بيتبادلوا أماكنهم على طول.</div>';
+        if (autoReport) h += '<div class="mod-toast" style="text-align:right;line-height:1.7">' + esc(autoReport) + '</div>';
         var bad = lineupValid();
         if (bad) h += '<div class="mod-warn">' + esc(bad) + '</div>';
         var ts = st.length === 11 ? teamStrength() : null;
@@ -3024,6 +3089,7 @@
         { n: 'راديو الجمهور', a: 'ج' }
     ];
     var pressAnim = { t: null, toks: [], typing: false, full: '', el: null, done: null };
+    var autoReport = null;
     function prReset() {
         if (pressAnim.t) clearTimeout(pressAnim.t);
         pressAnim.toks.forEach(function (x) { clearTimeout(x); });
@@ -3471,6 +3537,7 @@
             save(); render(); return;
         }
         if (act === 'toggle') {
+            autoReport = null;
             var pid = btn.getAttribute('data-id');
             var idx = state.lineup.indexOf(pid);
             if (idx >= 0) state.lineup.splice(idx, 1);
@@ -3478,7 +3545,15 @@
             else state.lineup.push(pid);
             save(); render(); return;
         }
-        if (act === 'auto') { autoLineup(); save(); toast = 'اخترت أفضل 11 متاحين'; render(); return; }
+        if (act === 'auto') {
+            var rep = autoLineup();
+            save();
+            autoReport = rep.notes.length
+                ? ('اختيار تلقائي — ' + rep.notes.join(' · '))
+                : ('اختيار تلقائي — ' + rep.summary);
+            toast = 'التشكيلة اتظبطت على ' + state.formation;
+            render(); return;
+        }
         if (act === 'train') {
             var tk = btn.getAttribute('data-kind');
             if (tk === 'fit') { state.squad.forEach(function (p) { p.fit = clamp(p.fit + 14, 15, 100); p.morale = clamp(p.morale - 2, 10, 100); }); toast = 'جلسة بدنية خلصت — اللياقة اتحسنت'; }
