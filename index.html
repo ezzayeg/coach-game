@@ -695,11 +695,11 @@
     var AMBITION_TARGET = { 'الدوري': 1, 'الصعود': 2, 'منتصف الجدول': 5, 'البقاء': 8 };
 
     var TUT = [
-        { t: 'وقتك ٣ خانات بس', b: 'كل أسبوع عندك ٣ خانات وقت. محاضرة، مراجعة، تدريب، دراسة خصم، راحة، سوق، أو غرفة اللبس — مش هتعمل كل حاجة. اللي تختاره هو اللي بيحدد شكل الفريق.' },
+        { t: 'مفيش وقت — كل حاجة متاحة', b: 'خطة الأسبوع مفتوحة: محاضرة، مراجعة، تدريب، دراسة خصم، راحة، سوق، غرفة اللبس، وامتحان الرخصة — كلهم من غير أي تكلفة وقت. اللي بيحدد إيقاع اللعبة هو الماتش والمؤتمر، مش عدّاد وقت.' },
         { t: 'التشكيلة والتكتيك', b: '١١ لاعب أساسي، وأسلوب لعب (دفاعي/متوازن/هجومي) وضغط (عالي/منخفض). الهجومي بيسجل أكتر وبيسيب مساحات، والضغط العالي بياكل اللياقة وبزوّد الإصابات.' },
         { t: 'دراسة الخصم', b: 'قبل الماتش تقدر تدرس الخصم: بتعرف أسلوبه وأخطر لاعب عنده ونقطة ضعفه. لو مشيت على نقطة الضعف بتاخد أفضلية في الماتش.' },
         { t: 'السوق واللاعيبة الزعلانين', b: 'الأندية التانية بتشتري وتبيع بينها كل سوق. اللي معنوياته تحت ٣٠ لمدة أسبوعين بيطلب الرحيل، ولو سيبته بيمشي لوحده في آخر السوق — وممكن يكون من أهم لاعيبتك.' },
-        { t: 'الدبلومة', b: 'محاضرات وامتحانات ورخص C وB وA. الرخصة بتفتح عروض من فرق أكبر، وبتحتاج وقت من أسبوعك — يعني بتكسب مستقبلك على حساب حاضر الفريق.' },
+        { t: 'الدبلومة', b: 'محاضرات وامتحانات ورخص C وB وA. الرخصة بتفتح عروض من فرق أكبر — والوقت مش هيقف في طريقك، كل حاجة متاحة في أي وقت.' },
         { t: 'سمعتك كمدرب', b: 'رقم بيمشي معاك من نادي لنادي. بيتحرك بالنتايج والوعود اللي بتوفيها واللاعيبة اللي بتسيبها تمشي. هو اللي بيجيبلك العروض وبيحدد إن كان فيه نادي هيديك فرصة تانية بعد الإقالة.' },
         { t: 'الماتش', b: 'الماتش ٩٠ دقيقة في ١٥ ثانية. العدّاد بيمشي من د١ لـ٩٠ بسرعة. الكلام والتعليق بيمشي مع اللعب من غير ما الماتش يقف. تقدر تدّي تعليمات (خطة، تهدئة، تبديل) في أي لحظة، وكل حدث (جول، إنذار، طرد، تبديل) بيبان في شريط الأحداث بدقيقته.' }
     ];
@@ -758,6 +758,26 @@
         if (id === 'custom') return (state && state.customName) ? state.customName : 'فريقي';
         return clubById(id).name;
     }
+    /* مخزون أسامي لعيبة حقيقيين من الدوريات الكبيرة (تقييمات تقريبية) */
+    var REAL_POS = {
+        GK: [["إيدرسون",87],["أليسون بيكر",88],["تيبو كورتوا",89],["مانويل نوير",86],["جيانلويجي دوناروما",87],["يان أوبلاك",88],["مارك أندريه تير شتيجن",86],["آرون رامسديل",84],["روبرت سانشيز",83],["مايك مينيون",84],["يان سومر",83],["هوغو لوريس",83],["كيلور نافاس",82],["فويتشخ تشيزني",84],["أندريه أونانا",84],["جوردان بيكفورد",83],["ياسين بونو",82],["محمد الشناوي",79],["محمد صبحي",75],["دييغو كوستا",84],["إيمانويل مارتينيز",82],["غولييلمو فيكاريو",82],["بيتر تشيك",80],["أوكايدو أوكا",78]],
+        DF: [["روبن دياز",89],["فيرجيل فان دايك",89],["رودري",90],["ويليام ساليبا",87],["يوشكو جفارديول",85],["رونالد أراوخو",86],["جول كوندي",86],["تيو هيرنانديز",85],["ألفونسو ديفيز",86],["أشرف حكيمي",85],["ترنت ألكسندر-أرنولد",86],["كايل ووكر",83],["جواو كانسيلو",84],["تياغو سيلفا",83],["أليساندرو باستوني",85],["نيكولو بازار",83],["خاليدو كوليبالي",83],["فيرلاند ميندي",82],["داني كارفاخال",85],["دافيد ألابا",85],["ليساندرو مارتينيز",84],["دايو أوباميكانو",84],["كيم مين جاي",83],["أنطونيو روديغر",85],["ميلان شكرينيار",84],["محمد عبد المنعم",78],["محمد هاني",75],["أحمد حجازي",76],["علي معلول",77],["رامي ربيعة",74],["يوسف أسامة",74],["حسام عبد المجيد",74],["بن وايت",82],["جابرييل ماغالياس",84],["كريستيان روميرو",85],["ماتياس أوليفيرا",82],["ديوغو دالوت",80],["آرون وان-بيساكا",80],["ريكو لويس",82]],
+        MF: [["كيفين دي بروين",91],["جود بيلينجهام",90],["رودري",91],["توني كروس",87],["لوكا مودريتش",87],["برناردو سيلفا",86],["فيل فودين",88],["بيدري",88],["جافي",85],["فيدي فالفيردي",88],["أوريلين تشواميني",85],["إدواردو كامافينغا",84],["ديكلان رايس",87],["مارتن أوديغارد",87],["توماس بارتي",83],["برونو جيماريش",86],["يوري تيليمانس",82],["فرينكي دي يونغ",86],["داني أولمو",85],["نيكو ويليامز",84],["فلوريان فيرتز",88],["جمال موسيالا",87],["جوشوا كيميش",88],["ليون غوريتسكا",83],["ماك أليستر",84],["دومينيك سوبوسلاي",84],["إنزو فيرنانديز",84],["مويسيس كايسيدو",84],["إلكاي غوندوغان",85],["كول بالمر",86],["إمام عاشور",78],["محمد النني",75],["حمدي فتحي",75],["أحمد سيد زيزو",78],["عبد الله السعيد",76],["حسين الشحات",76],["رمضان صبحي",74],["كريم حافظ",73],["نيكولو باريلا",85],["هوكان تشالهان أوغلو",85]],
+        FW: [["ليونيل ميسي",90],["كريستيانو رونالدو",87],["محمد صلاح",89],["إيرلينغ هالاند",91],["كيليان مبابي",91],["فينيسيوس جونيور",90],["رودريغو",87],["هاري كين",89],["لاوتارو مارتينيز",87],["فيكتور أوسيمين",87],["روبرت ليفاندوفسكي",88],["نيمار",87],["أنطوان غريزمان",86],["بوكايو ساكا",87],["غابرييل مارتينيلي",84],["رافينيا",85],["لامين يامال",87],["خفيتشا كفاراتسخيليا",86],["رحيم سترلينغ",83],["جاك غريليش",84],["سون هيونغ مين",86],["داروين نونيز",81],["دييغو جوتا",83],["لويس دياز",85],["غابرييل جيسوس",81],["نيكولاس جاكسون",79],["عمر مرموش",80],["مصطفى محمد",76],["تريزيغيه",78],["محمد شريف",74],["صلاح محسن",72],["مروان حمدي",72],["أنطوان سيمينيو",80],["رافاييل لياو",85],["أوليفييه جيرو",82],["أليكسندر إيزاك",86],["دوسان فلاهوفيتش",83],["فيلهلم",78],["كودي جاكبو",82],["إيفان توني",81]]
+    };
+    function realNameFor(pos, rating, used, preferOffset) {
+        var pool = REAL_POS[pos] || REAL_POS.MF;
+        var best = null, bestD = 1e9;
+        for (var k = 0; k < pool.length; k++) {
+            var idx = (k + (preferOffset || 0)) % pool.length;
+            var e = pool[idx];
+            if (used && used[e[0]]) continue;
+            var d = Math.abs(e[1] - rating);
+            if (d < bestD) { bestD = d; best = e; }
+        }
+        if (!best) best = pool[(preferOffset || 0) % pool.length];
+        return best;   /* [الاسم, التقييم التقريبي الحقيقي] */
+    }
     function genSquad(clubId, seed) {
         var key = clubId + '|' + seed;
         if (squadCache[key]) return squadCache[key];
@@ -765,16 +785,17 @@
         var r = rng(hashStr('sq|' + key));
         var used = {};
         var list = [];
+        var nameOff = hashStr('nm|' + key) % 97;
         for (var i = 0; i < POSITIONS.length; i++) {
-            var nm = '', guard = 0;
-            do {
-                nm = genPlayerName(r);
-                guard++;
-            } while (used[nm] && guard < 40);
-            used[nm] = 1;
             var base = club.str + (r() * 13 - 6.5);
             if (i < 2) base += 3.5;
             var rating = clamp(Math.round(base), 58, 93);
+            var re = realNameFor(POSITIONS[i], rating, used, nameOff + i * 7);
+            var nm = re[0], guard = 0;
+            while (used[nm] && guard < 40) { nm = genPlayerName(r); guard++; }
+            used[nm] = 1;
+            /* التقييم يميل لتقييم اللاعب الحقيقي التقريبي، مش لقوة النادي لوحدها */
+            rating = clamp(Math.round((rating * 2 + re[1]) / 3), 55, 94);
             var age = 18 + Math.floor(r() * 17);
             list.push({
                 id: clubId + '#' + i,
@@ -1048,7 +1069,7 @@
     var press = null;
     /* نسخة اللعبة الحية: أي تحديث ننشره بيوصل للتطبيق من غير ما حد ينزّل APK */
     var LIVE_URL = 'https://ezzayeg.github.io/coach-game/';
-    var APP_BUILD = '2026-12-15.22';
+    var APP_BUILD = '2026-12-15.23';
     var offlineNote = false;
     var updateInfo = null;
 
@@ -1410,9 +1431,8 @@
 
     /* ================= وقت المدرب ================= */
     function spendSlot(kind) {
+        /* مفيش وقت خلاص: كل بند بيتعمل مرة في الأسبوع، من غير ما ياكل حاجة */
         if (state.flags[kind]) return false;
-        if (state.slots <= 0) return false;
-        state.slots--;
         state.flags[kind] = true;
         return true;
     }
@@ -1618,7 +1638,7 @@
                 { t: 'تقف مع الصغير — الكبير تعدى حدوده', eff: { a: -20, b: 10, dressing: -5, board: -4, fans: 3, rep: 1 }, feud: 'escalate',
                     note: 'الكبير هيتضايق جدًا وممكن يطلب يمشي' },
                 { t: 'تقعدهم مع بعض وتقفل الموضوع', eff: { a: 5, b: 5, dressing: 4, board: -3 }, feud: 'clear', slot: true,
-                    note: 'بياكل وقت من أسبوعك' }
+                    note: 'بتحتاج منك قعدة معاهم' }
             ]
         };
     }
@@ -1660,7 +1680,7 @@
             body: 'مجموعة من الألتراس وقفت على باب الملعب وعلّقت لافتة: «الفريق بيلعب من غير روح». عايزين حد من الجهاز يتكلم معاهم.',
             opts: [
                 { t: 'انزل تقابلهم بنفسك', eff: { fans: 10, dressing: -4, board: 2 }, slot: true,
-                    note: 'بياكل وقت، واللاعيبة هتحس إنك بتحميهم' },
+                    note: 'اللاعيبة هتحس إنك بتحميهم' },
                 { t: 'تطلع في مؤتمر وتوعدهم بماتش كبير', eff: { fans: 6, board: -3, squad: -2 }, promise: 'win',
                     note: 'وعد بيتحاسب بعد الماتش الجاي' },
                 { t: 'متتكلمش خالص', eff: { fans: -8, dressing: 3, board: 1 },
@@ -2551,7 +2571,7 @@
     function viewStart() {
         var lg = leagueById(pickLg);
         var h = '<div class="mod-hero"><div class="mod-hero-badge">' + ico('ball') + '</div><h1>مدرب</h1>' +
-            '<p>مدرب بيحاول يطلع فريقه درجة أعلى، وفي نفس الوقت بيدرّس دبلومة تدريب. محاضرات، امتحانات، ماتشات، وانتقالات — ووقتك مش كفاية لكل حاجة.</p>'
+            '<p>مدرب بيحاول يطلع فريقه درجة أعلى، وفي نفس الوقت بيدرّس دبلومة تدريب. محاضرات، امتحانات، ماتشات، وانتقالات — وإدارة كاملة للفريق من غير أي عدّاد وقت.</p>'
             + '<div class="mod-build" id="mod-build">نسخة <bdi dir="ltr">' + esc(APP_BUILD) + '</bdi></div></div>';
         h += '<div class="mod-card"><div class="mod-h2">١) اختار الدوري</div>' +
             '<div class="mod-lg-grid">' + LEAGUES.map(function (l) {
@@ -2584,11 +2604,10 @@
     /* ================= الرئيسية ================= */
     function actRow(kind, icon, title, sub, cost) {
         var done = !!state.flags[kind];
-        var off = done || state.slots <= 0;
-        return '<button class="mod-act' + (done ? ' done' : '') + '" data-act="week" data-kind="' + kind + '"' + (off ? ' disabled' : '') + '>' +
+        return '<button class="mod-act' + (done ? ' done' : '') + '" data-act="week" data-kind="' + kind + '"' + (done ? ' disabled' : '') + '>' +
             '<span class="ic">' + ico(icon) + '</span>' +
             '<span class="tx"><b>' + title + '</b><span>' + sub + '</span></span>' +
-            '<span class="cost' + (cost ? '' : ' free') + '">' + (done ? 'خلص' : cost ? 'وقت' : 'ببلاش') + '</span></button>';
+            '<span class="cost free">' + (done ? 'خلص' : 'متاح') + '</span></button>';
     }
     function viewHub() {
         if (state) sanitizeLineup();
@@ -2665,8 +2684,8 @@
         }
         // خطة الأسبوع
         h += '<div class="mod-card"><div class="mod-between"><div class="mod-h2" style="margin:0">خطة الأسبوع</div>' +
-            '<span class="mod-chip ' + (state.slots > 0 ? 'gold' : 'red') + '">فاضل ' + bd(state.slots) + ' من 3</span></div>' +
-            '<div class="mod-dots" style="margin:10px 0 12px">' + [0, 1, 2].map(function (i) { return '<i class="' + (i < state.slots ? 'on' : '') + '"></i>'; }).join('') + '</div>';
+            '<span class="mod-chip green">من غير وقت</span></div>' +
+            '<div class="mod-note" style="margin:8px 0 12px">كل بند بيتعمل براحته — مفيش وقت بتستهلكه ومفيش عدّاد. الأسبوع بيمشي لما تلعب الماتش وتخلص المؤتمر.</div>';
         h += actRow('lecture', 'squad', 'محاضرة الدبلومة', 'محاضرات المستوى ' + bd(state.dip.lectures + '/3') + ' · معرفة ' + bd(state.dip.knowledge + '%'), true);
         h += actRow('review', 'target', 'مراجعة', 'تراجع اللي خدته (+7 معرفة) ويساعدك في الامتحان', true);
         h += actRow('train', 'train', 'تدريب الفريق', state.flags.train ? 'اتعمل الأسبوع ده' : 'لياقة أو مهارة أو معنويات أو تحضير', true);
@@ -2836,16 +2855,25 @@
         return state.mk[id];
     }
     function genName(r) { return genPlayerName(r); }
+    function genNamePos(pos, rating, r, used) {
+        var e = realNameFor(pos, rating, used, Math.floor(r() * 89));
+        var nm = e[0], guard = 0;
+        while (used[nm] && guard < 30) { nm = genPlayerName(r); guard++; }
+        used[nm] = 1;
+        return { name: nm, rating: clamp(Math.round((rating * 2 + e[1]) / 3), 55, 94) };
+    }
     function marketPlayers() {
         var r = rng(hashStr('mk2|' + state.seed + '|' + state.season));
         var mkt = marketMood();
         var list = [];
+        var usedNames = {};
         var posPool = ['GK', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'FW', 'FW', 'FW'];
         for (var i = 0; i < 10; i++) {
             var pos = posPool[i];
             var rating = clamp(63 + Math.floor(r() * 20), 60, 86);
+            var gm = genNamePos(pos, rating, r, usedNames);
             var p = {
-                id: 'm' + state.season + '#' + i, name: genName(r), pos: pos, rating: rating,
+                id: 'm' + state.season + '#' + i, name: gm.name, pos: pos, rating: gm.rating,
                 age: 19 + Math.floor(r() * 13), fit: 90, morale: 70, inj: 0
             };
             p.value = valueOf(p);
@@ -2859,7 +2887,7 @@
         }
         for (var f = 0; f < 2; f++) {
             var fp = {
-                id: 'f' + state.season + '#' + f, name: genName(r), pos: f ? 'MF' : 'DF',
+                id: 'f' + state.season + '#' + f, name: genNamePos(f ? 'MF' : 'DF', 70, r, usedNames).name, pos: f ? 'MF' : 'DF',
                 rating: clamp(64 + Math.floor(r() * 14), 60, 82), age: 25 + Math.floor(r() * 8),
                 fit: 88, morale: 72, inj: 0
             };
@@ -2871,7 +2899,7 @@
             list.push(fp);
         }
         var loan = {
-            id: 'l' + state.season + '#0', name: genName(r), pos: 'FW',
+            id: 'l' + state.season + '#0', name: genNamePos('FW', 74, r, usedNames).name, pos: 'FW',
             rating: clamp(72 + Math.floor(r() * 12), 70, 86), age: 20 + Math.floor(r() * 5),
             fit: 92, morale: 74, inj: 0
         };
@@ -3096,7 +3124,6 @@
     /* ================= غرفة اللبس ================= */
     function dressSlot() {
         if (state.flags.dress) return true;
-        if (state.slots <= 0) return false;
         spendSlot('dress');
         return true;
     }
@@ -3119,7 +3146,7 @@
             '<div class="mod-bar' + (state.dressing < 35 ? ' red' : '') + '" style="height:8px;margin-top:10px"><i style="width:' + pct(state.dressing) + '%"></i></div>' +
             '<div class="mod-note">الكيمياء بتتحرك ناحية متوسط معنويات الفريق، والخلافات بتاكل منها كل أسبوع. لما تنزل، أحسن لاعيبتك بيلعبوا تحت مستواهم.</div>' +
             '<div class="mod-fac"><span>سمعتك كمدرب</span><span class="v">' + pc(state.rep) + '</span></div>' +
-            '<div class="mod-fac"><span>وقت فاضل الأسبوع ده</span><span class="v">' + bd(state.slots) + ' من 3</span></div></div>';
+            '<div class="mod-fac"><span>الوقت</span><span class="v">مفتوح — مفيش عدّاد</span></div></div>';
 
         var feuds = activeFeuds();
         if (feuds.length) {
@@ -3500,7 +3527,7 @@
         if (d.level >= 3) {
             h += '<div class="mod-warn" style="background:#10301f;border-color:#1f6b45;color:#c8f5db">خلصت الدبلومة! معاك رخصة A — أبواب الفرق الكبيرة مفتوحة.</div>';
         } else if (examReady()) {
-            h += '<button class="mod-btn primary" data-act="week" data-kind="exam"' + (state.slots <= 0 || state.flags.exam ? ' disabled' : '') + '>' + ico('brain') + ' ادخل امتحان ' + LICENSES[d.level + 1] + '</button>';
+            h += '<button class="mod-btn primary" data-act="week" data-kind="exam"' + (state.flags.exam ? ' disabled' : '') + '>' + ico('brain') + ' ادخل امتحان ' + LICENSES[d.level + 1] + '</button>';
         } else {
             h += '<div class="mod-note">محتاج ' + bd(3 - d.lectures) + ' محاضرة كمان قبل الامتحان.</div>';
         }
@@ -3544,16 +3571,10 @@
             '<div class="mod-h2">' + esc(ev.title) + '</div>' +
             '<p class="mod-p" style="margin-bottom:12px">' + esc(ev.body) + '</p>';
         if (ev.chosen == null) {
-            var noTime = state.slots <= 0;
             ev.opts.forEach(function (o, i) {
-                var dis = (o.slot && noTime) ? ' disabled' : '';
-                h += '<button class="mod-choice" data-act="ev" data-c="' + i + '"' + dis + '>' + esc(o.t) +
-                    (o.slot ? ' <span class="mod-chip red">وقت</span>' : '') +
+                h += '<button class="mod-choice" data-act="ev" data-c="' + i + '">' + esc(o.t) +
                     '<span class="mod-note" style="display:block;margin-top:5px">' + esc(effLine(ev, o)) + (o.note ? ' — ' + esc(o.note) : '') + '</span></button>';
             });
-            if (noTime && ev.opts.some(function (o) { return o.slot; })) {
-                h += '<div class="mod-note">مفيش وقت فاضل في أسبوعك، فالاختيار اللي محتاج وقت مش متاح.</div>';
-            }
         } else {
             var chosen = ev.opts[ev.chosen];
             h += '<div class="mod-answer sel">' + esc(chosen.t) + '</div>' +
@@ -3982,7 +4003,7 @@
             var c = parseInt(btn.getAttribute('data-c'), 10);
             var opt = ev.opts[c];
             if (!opt) return;
-            if (opt.slot && !spendSlot('meeting')) { toast = 'مفيش وقت فاضل في أسبوعك'; render(); return; }
+            if (opt.slot && !spendSlot('meeting')) { toast = 'الاختيار ده اتعمل خلاص الأسبوع ده'; render(); return; }
             var e = opt.eff || {};
             var pa = ev.aId ? playerById(ev.aId) : null;
             var pb = ev.bId ? playerById(ev.bId) : null;
