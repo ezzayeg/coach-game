@@ -1860,7 +1860,7 @@
                 : k === 'medical' ? ('احتمال الإصابة أقل بـ ' + bd(Math.round((1 - Math.pow(0.82, lv - 1)) * 100)) + '٪ وعيادة أسرع')
                     : ('تدريب أسرع: +' + bd(lv >= 3 ? 2 : 1) + ' نقطة لكل جلسة');
             h += '<div class="mod-card tight"><div class="mod-between"><div class="mod-h3" style="margin:0">' + ico(f.icon) + ' ' + f.n + '</div>' +
-                '<span class="mod-chip gold">مستوى ' + bd(lv) + ' / ٥</span></div>' +
+                '<span class="mod-chip gold">مستوى <bdi dir="rtl">' + bd(lv) + ' من ٥</bdi></span></div>' +
                 '<p class="mod-p" style="margin:6px 0 6px">' + esc(f.d) + '</p>' +
                 '<div class="mod-note">' + eff + '</div>' +
                 (cost == null ? '<div class="mod-chip green" style="margin-top:8px">أعلى مستوى</div>' :
