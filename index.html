@@ -1048,7 +1048,7 @@
     var press = null;
     /* نسخة اللعبة الحية: أي تحديث ننشره بيوصل للتطبيق من غير ما حد ينزّل APK */
     var LIVE_URL = 'https://ezzayeg.github.io/coach-game/';
-    var APP_BUILD = '2026-12-15.21';
+    var APP_BUILD = '2026-12-15.22';
     var offlineNote = false;
     var updateInfo = null;
 
@@ -2809,7 +2809,7 @@
     /* ================= التدريب ================= */
     function viewTraining() {
         var h = '<div class="mod-card"><div class="mod-h2">التدريب</div>' +
-            '<p class="mod-p">التدريب مجاني ومفتوح زي ما تحب — مش بياخد وقت من أسبوعك ومفيش حد أقصى للجلسات. اختار اللي الفريق محتاجه.</p></div>';
+            '<p class="mod-p">التدريب مجاني وبلا حدود — مش بياخد وقت من أسبوعك ومفيش حد لعدد الجلسات ولا سقف للتطوير. اختار اللي الفريق محتاجه.</p></div>';
         var opts = [
             { k: 'fit', i: 'train', t: 'لياقة', d: 'كل اللاعيبة تستعيد لياقتها (+14) بس المعنويات تنزل شوية' },
             { k: 'skill', i: 'target', t: 'مهارة', d: '3 لاعيبة يزيد تقييمهم نقطة' },
@@ -3790,22 +3790,17 @@
             var tk = btn.getAttribute('data-kind');
             if (tk === 'fit') { state.squad.forEach(function (p) { p.fit = clamp(p.fit + 14, 15, 100); p.morale = clamp(p.morale - 2, 10, 100); }); toast = 'جلسة بدنية خلصت — اللياقة اتحسنت'; }
             if (tk === 'skill') {
-                var dkey = state.season * 100 + state.week;
-                var cands = state.squad.slice().filter(function (p) {
-                    return (p.devKey !== dkey ? 0 : (p.devN || 0)) < (facLvl('training') >= 4 ? 3 : 2);
-                }).sort(function (a, b) { return a.rating - b.rating; }).slice(0, 3);
-                if (!cands.length) { toast = 'الفريق كله خد حصته من التدريب الفني الأسبوع ده — جرّب لياقة أو معنويات'; render(); return; }
                 var gain = facLvl('training') >= 3 ? 2 : 1;
+                var cands = state.squad.slice().sort(function (a, b) { return a.rating - b.rating; }).slice(0, 3);
                 cands.forEach(function (p) {
-                    p.rating = clamp(p.rating + gain, 40, 95); p.morale = clamp(p.morale - 2, 10, 100);
-                    if (p.devKey !== dkey) { p.devKey = dkey; p.devN = 1; } else p.devN = (p.devN || 0) + 1;
+                    p.rating = clamp(p.rating + gain, 40, 99); p.morale = clamp(p.morale - 2, 10, 100);
                 });
-                toast = 'تدريب فني: ' + cands.map(function (p) { return p.name.split(' ')[0]; }).join('، ') + ' زادوا نقطة';
+                toast = 'تدريب فني: ' + cands.map(function (p) { return p.name.split(' ')[0]; }).join('، ') + ' زادوا ' + gain + ' نقطة';
             }
             if (tk === 'morale') { state.squad.forEach(function (p) { p.morale = clamp(p.morale + 12, 10, 100); }); toast = 'غرفة اللبس اتظبطت — المعنويات عالية'; }
             if (tk === 'tactic') { state.tacticBonus = 6; state.squad.forEach(function (p) { p.morale = clamp(p.morale - 1, 10, 100); }); toast = 'حضّرنا الخصم — بونص في الماتش الجاي (اللاعيبة زهقت شوية من التحليل)'; }
             news('' + toast);
-            save(); go('hub'); return;
+            save(); render(); return;
         }
         if (act === 'buy') {
             var bid = btn.getAttribute('data-id');
