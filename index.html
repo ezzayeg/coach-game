@@ -476,6 +476,12 @@
 .pr-opt{opacity:1;transform:none;transition:opacity .3s ease,transform .3s ease}
 .pr-opt.pr-hide{opacity:0;transform:translateY(10px);pointer-events:none}
 .pr-opt.mod-answer{margin-bottom:0;background:rgba(22,41,74,.94)}
+.pr-opt.on{border-color:#f0cf7c;box-shadow:0 0 0 1px #f0cf7c inset,0 6px 16px rgba(240,207,124,.18)}
+.pr-custom{width:100%;min-height:56px;resize:vertical;font-family:inherit;font-size:12.5px;line-height:1.6;
+  background:#0e1b2e;border:1px solid #26456b;border-radius:12px;color:#eef4fb;padding:9px 11px;margin:8px 0 0}
+.pr-custom:focus{outline:none;border-color:#f0cf7c}
+#pr-actions{display:flex;gap:8px;margin-top:8px}
+#pr-actions .mod-btn{flex:1;margin-top:0}
 .pr-hint{font-size:10.5px;color:#8aa0bd;text-align:center;margin:2px 0 0;opacity:.9}
 .pr-eff{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
 .pr-eff span{font-size:10.5px;font-weight:800;border-radius:9px;padding:3px 8px;background:rgba(6,18,30,.6);border:1px solid #2a4f7d;color:#cfe0f2}
@@ -698,12 +704,23 @@
         { t: 'الماتش', b: 'الماتش ٩٠ دقيقة في ١٥ ثانية. العدّاد بيمشي من د١ لـ٩٠ بسرعة. الكلام والتعليق بيمشي مع اللعب من غير ما الماتش يقف. تقدر تدّي تعليمات (خطة، تهدئة، تبديل) في أي لحظة، وكل حدث (جول، إنذار، طرد، تبديل) بيبان في شريط الأحداث بدقيقته.' }
     ];
 
+    /* أسامي مصرية + أسامي أجنبية، عشان الفريق يبان حقيقي ومتنوع */
     var FIRST = ['محمد', 'أحمد', 'محمود', 'مصطفى', 'كريم', 'عمر', 'يوسف', 'حسين', 'طاهر', 'رمضان', 'إبراهيم', 'شريف',
         'هيثم', 'مروان', 'زياد', 'عمرو', 'سيد', 'عصام', 'أيمن', 'فارس', 'نبيل', 'خالد', 'سامح', 'تامر', 'وليد', 'أشرف',
         'رامي', 'عبدالله', 'صلاح', 'محسن', 'إسلام', 'بلال', 'نادر', 'حاتم', 'أنس', 'جمال'];
     var LAST = ['عبد المنعم', 'الشناوي', 'فتحي', 'حمدي', 'صبحي', 'مرسي', 'عادل', 'جابر', 'سليمان', 'رزق', 'شعبان',
         'الطيب', 'بدوي', 'الحديدي', 'قنديل', 'غانم', 'النجار', 'الشربيني', 'محروس', 'عويس', 'دسوقي', 'بسيوني',
         'الفولي', 'طلعت', 'زيدان', 'السيد', 'حمادة', 'عطية', 'عرفة', 'الحلواني', 'شلبي', 'منصور', 'الصياد', 'الخشاب'];
+    var XFIRST = ['لوكاس', 'ماركو', 'دييجو', 'صامويل', 'كيفن', 'بيدرو', 'برونو', 'رافاييل', 'يونس', 'أنطونيو', 'ميلان',
+        'جوناس', 'سيرجيو', 'دانيال', 'إيمانويل', 'أوسين', 'تيري', 'كابا', 'موسى', 'إريك', 'فيكتور', 'أداما', 'نيكولا',
+        'ماتيو', 'ليام', 'جوردان', 'ريكاردو', 'عمران', 'سفيان', 'زكريا', 'حمزة', 'ياسين'];
+    var XLAST = ['سيلفا', 'روسي', 'مينديز', 'ندياي', 'كوستا', 'موريرا', 'سو', 'تراوري', 'حداد', 'فرنانديز', 'إيفانوف',
+        'كوفاتش', 'يلماز', 'أوكافور', 'ديالو', 'سانتوس', 'بيريرا', 'أليكساندرو', 'ديميرال', 'مبيمبا', 'أوسو', 'تشوكو',
+        'بن عيسى', 'العماري', 'بورخيس', 'كارفالهو', 'أرنولد', 'ماني', 'كوليبالي', 'بيتروفيتش'];
+    function genPlayerName(r) {
+        if (r() < 0.46) return XFIRST[Math.floor(r() * XFIRST.length)] + ' ' + XLAST[Math.floor(r() * XLAST.length)];
+        return FIRST[Math.floor(r() * FIRST.length)] + ' ' + LAST[Math.floor(r() * LAST.length)];
+    }
     var POSITIONS = ['GK', 'GK', 'DF', 'DF', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'MF', 'MF', 'MF', 'FW', 'FW', 'FW', 'FW'];
     var POS_AR = { GK: 'حارس', DF: 'دفاع', MF: 'وسط', FW: 'هجوم' };
 
@@ -751,7 +768,7 @@
         for (var i = 0; i < POSITIONS.length; i++) {
             var nm = '', guard = 0;
             do {
-                nm = FIRST[Math.floor(r() * FIRST.length)] + ' ' + LAST[Math.floor(r() * LAST.length)];
+                nm = genPlayerName(r);
                 guard++;
             } while (used[nm] && guard < 40);
             used[nm] = 1;
@@ -1031,7 +1048,7 @@
     var press = null;
     /* نسخة اللعبة الحية: أي تحديث ننشره بيوصل للتطبيق من غير ما حد ينزّل APK */
     var LIVE_URL = 'https://ezzayeg.github.io/coach-game/';
-    var APP_BUILD = '2026-12-14.20';
+    var APP_BUILD = '2026-12-15.21';
     var offlineNote = false;
     var updateInfo = null;
 
@@ -1089,7 +1106,7 @@
         st.squad.forEach(function (p) { p.wage = wageOf(p, club.budget); contractOf(p); });
         autoLineup(st);
         st.scout = makeScoutFor(st);
-        return st;
+        return normalizeState(st);
     }
 
     /* الاختيار التلقائي: لكل مركز في التشكيلة الحالية بياخد الأعلى تقييم في المركز ده،
@@ -1812,9 +1829,119 @@
         applyMatchEffects(mine);
         return { mine: mine, round: round, res: res };
     }
+    /* ================= المنشآت: ملعب / إسعاف / تدريب ================= */
+    var FAC = {
+        stadium: { n: 'الملعب', icon: 'stadium', d: 'المدرجات والمرافق — كل ما يكبّر، الجمهور يجي أكتر والتذاكر تزيد',
+            cost: [8000000, 18000000, 34000000, 60000000] },
+        medical: { n: 'مكان الإسعاف', icon: 'medic', d: 'عيادة وإسعاف — تقلّل الإصابات وتسرّع العلاج',
+            cost: [5000000, 11000000, 20000000, 34000000] },
+        training: { n: 'مكان التدريب', icon: 'train', d: 'ملاعب تدريب وأجهزة — تطوّر اللاعيبة أسرع',
+            cost: [4000000, 9000000, 17000000, 28000000] }
+    };
+    function facLvl(k) { return (state && state.fac && state.fac[k]) || 1; }
+    function facMult(k) { return 1 + 0.22 * (facLvl(k) - 1); }
+    function facCost(k) {
+        var lv = facLvl(k);
+        return lv >= 5 ? null : FAC[k].cost[lv - 1];
+    }
+    function myCapacity() { return Math.round(stadiumCap(state.clubId) * facMult('stadium') / 500) * 500; }
+    function sponsorWeekly() {
+        var c = clubById(state.clubId);
+        var base = 90000 + c.str * 2400;
+        return Math.round(base * (0.55 + state.fans / 110) * (1 + 0.38 * ((state.sponsor || 1) - 1)) / 1000) * 1000;
+    }
+    function sponsorSeason() { return sponsorWeekly() * 34; }
+    function viewFacilities() {
+        var h = '<div class="mod-card"><div class="mod-h2">المنشآت</div>' +
+            '<p class="mod-p">المنشآت بتتطور بالفلوس، وكل واحدة ليها تأثير حقيقي على الفريق.</p></div>';
+        ['stadium', 'medical', 'training'].forEach(function (k) {
+            var f = FAC[k], lv = facLvl(k), cost = facCost(k);
+            var eff = k === 'stadium' ? ('سعة الملعب ' + bd(myCapacity()) + ' متفرج — إيراد تذاكر أعلى في كل ماتش بيت')
+                : k === 'medical' ? ('احتمال الإصابة أقل بـ ' + bd(Math.round((1 - Math.pow(0.82, lv - 1)) * 100)) + '٪ وعيادة أسرع')
+                    : ('تدريب أسرع: +' + bd(lv >= 3 ? 2 : 1) + ' نقطة لكل جلسة');
+            h += '<div class="mod-card tight"><div class="mod-between"><div class="mod-h3" style="margin:0">' + ico(f.icon) + ' ' + f.n + '</div>' +
+                '<span class="mod-chip gold">مستوى ' + bd(lv) + ' / ٥</span></div>' +
+                '<p class="mod-p" style="margin:6px 0 6px">' + esc(f.d) + '</p>' +
+                '<div class="mod-note">' + eff + '</div>' +
+                (cost == null ? '<div class="mod-chip green" style="margin-top:8px">أعلى مستوى</div>' :
+                    '<button class="mod-btn small primary" style="width:100%;margin-top:8px" data-act="fac-up" data-k="' + k + '"' +
+                    (state.budget >= cost ? '' : ' disabled') + '>طوّر لـ مستوى ' + bd(lv + 1) + ' — ' + bd(money(cost)) + ' ج.م</button>') +
+                '</div>';
+        });
+        h += '<button class="mod-btn ghost" data-act="go" data-view="hub">رجوع</button>';
+        return h;
+    }
+    /* ================= الأكاديمية ================= */
+    function academyProspects() {
+        var r = rng(hashStr('aca|' + state.seed + '|' + state.season + '|' + state.clubId));
+        var posPool = ['GK', 'DF', 'MF', 'MF', 'FW', 'FW'];
+        var out = [];
+        for (var i = 0; i < 3; i++) {
+            var p = { id: 'y' + state.season + '#' + i, name: genPlayerName(r), pos: posPool[Math.floor(r() * posPool.length)],
+                rating: clamp(54 + Math.floor(r() * 16), 50, 72), age: 16 + Math.floor(r() * 4), fit: 92, morale: 74, inj: 0 };
+            p.value = valueOf(p);
+            p.wage = Math.max(1500, Math.round(wageOf(p) * 0.45 / 500) * 500);
+            p.contract = 40;
+            p.youth = true;
+            out.push(p);
+        }
+        return out;
+    }
+    function viewAcademy() {
+        var h = '<div class="mod-card"><div class="mod-h2">أكاديمية الناشئين</div>' +
+            '<p class="mod-p">كل موسم بيطلع ٣ ناشئين من أكاديميتك. ضمهم ببلاش وطوّرهم في التدريب.</p>' +
+            '<div class="mod-note">مكان التدريب بتاعك (مستوى ' + bd(facLvl('training')) + ') بيخلي تطويرهم أسرع.</div></div>';
+        h += '<div class="mod-list">';
+        academyProspects().forEach(function (p) {
+            var inSquad = state.squad.some(function (x) { return x.id === p.id; });
+            var full = state.squad.length >= 20;
+            h += '<div class="mod-li" style="flex-wrap:wrap">' + avatar(p) + posChip(p.pos) +
+                '<span class="nm"><b>' + esc(p.name) + '</b><span>' + bd(p.age) + ' سنة · مرتب ' + bd(money(p.wage)) + '/أسبوع</span></span>' +
+                '<span class="rate' + rateCls(p.rating) + '">' + p.rating + '</span>' +
+                (inSquad ? '<span class="mod-chip green">في الفريق</span>'
+                    : '<button class="mod-btn small primary" data-act="youth-sign" data-id="' + p.id + '"' + (full ? ' disabled' : '') + '>ضم للفريق</button>') +
+                '</div>';
+        });
+        h += '</div><button class="mod-btn ghost" data-act="go" data-view="hub">رجوع</button>';
+        return h;
+    }
+    /* ================= فلوس النادي: تذاكر ← رعاية ← حصص ================= */
+    function seasonRevenue() {
+        var t = 0;
+        (state.ledger || []).forEach(function (e) {
+            if (e.s === state.season && e.amount > 0 && e.kind !== 'share') t += e.amount;
+        });
+        return t;
+    }
+    function viewFinance() {
+        var att = Math.round(myCapacity() * (0.42 + state.fans / 250));
+        var h = '<div class="mod-card"><div class="mod-between"><div class="mod-h2" style="margin:0">' + ico('money') + ' فلوس النادي</div>' +
+            '<span class="mod-chip ' + (state.budget < 0 ? 'red' : 'gold') + '">' + bd(money(state.budget)) + ' ج.م</span></div>' +
+            '<div class="mod-fac"><span>سعة الملعب</span><span class="v">' + bd(myCapacity()) + ' متفرج</span></div>' +
+            '<div class="mod-fac"><span>جمهور متوقع في الماتش البيتي</span><span class="v">' + bd(att) + ' متفرج</span></div>' +
+            '<div class="mod-fac"><span>سعر التذكرة</span><span class="v">' + bd(money(Math.round(ticketPrice(state.clubId) * 1.25))) + ' ج.م</span></div>' +
+            '<div class="mod-fac"><span>دخل تذاكر متوقع (ماتش بيتي)</span><span class="v plus">+' + bd(money(Math.round(att * ticketPrice(state.clubId) * 1.25))) + '</span></div>' +
+            '<div class="mod-fac"><span>رعاية أسبوعية</span><span class="v plus">+' + bd(money(sponsorWeekly())) + '</span></div>' +
+            '<div class="mod-fac"><span>عقد الرعاية السنوي</span><span class="v plus">+' + bd(money(sponsorSeason())) + '</span></div>' +
+            '<div class="mod-fac"><span>مرتبات الأسبوع</span><span class="v minus">−' + bd(money(totalWages())) + '</span></div>' +
+            '<div class="mod-fac"><span>دخل الموسم لحد دلوقتي</span><span class="v">' + bd(money(seasonRevenue())) + '</span></div></div>';
+        h += '<div class="mod-card tight"><div class="mod-h3">توزيع حصة الموسم</div>' +
+            '<p class="mod-p" style="margin:0 0 6px">آخر الموسم بتتوزع نسبة من دخل الموسم: الرعاة، اللاعيبة، الإدارة، وانت.</p>' +
+            ['sponsor', 'players', 'board', 'you'].map(function (k) {
+                var nm = k === 'sponsor' ? 'الرعاة' : k === 'players' ? 'اللاعيبة (مكافآت)' : k === 'board' ? 'الإدارة' : 'انت (المدرب)';
+                return '<div class="mod-fac"><span>' + nm + '</span><span class="v">' + bd(state.shares[k]) + '٪ · ' + bd(money(Math.round(seasonRevenue() * state.shares[k] / 100))) + '</span></div>';
+            }).join('') + '</div>';
+        h += '<div class="mod-card tight"><div class="mod-h3">آخر الحركات</div><div class="mod-list">' +
+            (state.ledger || []).slice(-8).reverse().map(function (e) {
+                return '<div class="mod-li"><span class="nm">' + esc(e.note) + '</span><span class="mod-chip ' + (e.amount > 0 ? 'green' : '') + '">' +
+                    (e.amount > 0 ? '+' : '−') + bd(money(Math.abs(e.amount))) + '</span></div>';
+            }).join('') + '</div></div>';
+        h += '<button class="mod-btn ghost" data-act="go" data-view="hub">رجوع</button>';
+        return h;
+    }
     /* إيراد ومصروف كل ماتش: تذاكر حسب الجمهور، مكافأة نتيجة، سفر، ومكافآت لاعيبة */
     function matchEconomy(isHome, win, draw) {
-        var cap = stadiumCap(state.clubId);
+        var cap = myCapacity();
         var att = Math.round(cap * (0.42 + state.fans / 250) * (isHome ? 1 : 0.45));
         var price = Math.round(ticketPrice(state.clubId) * 1.25);
         var tickets = Math.round(att * price * (isHome ? 1 : 0.18));
@@ -1855,7 +1982,7 @@
         st.forEach(function (p) {
             p.starts = (p.starts || 0) + 1;
             p.fit = clamp(p.fit - (drain + Math.round(Math.random() * 8)), 15, 100);
-            var injChance = 0.035 + (state.press === 'high' ? 0.025 : 0) + (p.fit < 55 ? 0.05 : 0);
+            var injChance = (0.035 + (state.press === 'high' ? 0.025 : 0) + (p.fit < 55 ? 0.05 : 0)) * Math.pow(0.82, facLvl('medical') - 1);
             if (Math.random() < injChance) {
                 p.inj = 1 + Math.floor(Math.random() * 3);
                 news('' + p.name + ' اتصاب في الماتش وهيبعد ' + p.inj + (p.inj === 1 ? ' ماتش' : ' ماتشات'));
@@ -1873,6 +2000,7 @@
     function weeklyBills() {
         var wages = totalWages();
         pay(-wages, 'wages', 'مرتبات الأسبوع ' + (state.week + 1));
+        pay(sponsorWeekly(), 'sponsor', 'رعاية أسبوعية (مستوى ' + (state.sponsor || 1) + ')');
         state.squad.forEach(function (p) {
             contractOf(p);
             p.contract = Math.max(0, p.contract - 1);
@@ -1901,7 +2029,8 @@
     function advanceWeek() {
         state.week++;
         state.pressDone = true;
-        state.squad.forEach(function (p) { if (p.inj > 0) p.inj--; });
+        var rec = 1 + (facLvl('medical') >= 4 ? 1 : 0);
+        state.squad.forEach(function (p) { if (p.inj > 0) p.inj = Math.max(0, p.inj - rec); });
         weeklyBills();
         tickDressing();
         tickPlayingTime();
@@ -1914,11 +2043,8 @@
         if (state.board <= sackLine) state.sacked = true;
         var total = fixtures().length;
         if (state.week === Math.floor(total / 3) || state.week === Math.floor(total * 2 / 3)) {
-            var tag = state.week === Math.floor(total / 3) ? 'winter' : 'spring';
-            var deals = runWorldWindow(tag);
-            var left = closeMarket(tag);
-            if (deals) news('السوق قفل: ' + deals + ' انتقال بين الأندية التانية');
-            if (left) news('السوق قفل وفي لاعيبة مشيت من غير ما تحل وضعها');
+            var deals = runWorldWindow('open');
+            if (deals) news('حركة في السوق: ' + deals + ' انتقال بين الأندية التانية');
         }
         if (state.week >= total) { state.done = true; state.event = null; }
         else if (!state.sacked) rollEvent();
@@ -2524,7 +2650,7 @@
             if (reqs.length) {
                 h += '<div class="mod-warn">' + reqs.length + ' لاعب طالب رحيل: ' +
                     reqs.slice(0, 3).map(function (p) { return esc(p.name) + ' (' + p.rating + ')'; }).join(' · ') +
-                    ' — لو السوق قفل وهم كده هيمشوا.</div>';
+                    ' — الإدارة مش مرتاحة ليهم.</div>';
             }
             feuds.forEach(function (f) {
                 var a = playerById(f.a), b = playerById(f.b);
@@ -2574,6 +2700,10 @@
             tile('scorers', 'target', 'الهدافين', 'أحسن هدافين') +
             tile('fixtures', 'calendar', 'الجدول', 'كل الجولات') +
             tile('dressing', 'heart', 'غرفة اللبس', 'الخلافات') +
+            tile('training', 'train', 'التدريب', 'مجاني ومفتوح') +
+            tile('facilities', 'stadium', 'المنشآت', 'ملعب · إسعاف · تدريب') +
+            tile('academy', 'squad', 'الأكاديمية', 'ناشئين كل موسم') +
+            tile('finance', 'money', 'فلوس النادي', 'تذاكر ورعاية') +
             (state.jobOffer ? tile('job', 'stadium', 'عرض تدريب', clubName(state.jobOffer.clubId)) : '') +
             '</div>';
         h += econCard();
@@ -2679,8 +2809,7 @@
     /* ================= التدريب ================= */
     function viewTraining() {
         var h = '<div class="mod-card"><div class="mod-h2">التدريب</div>' +
-            '<p class="mod-p">جلسة واحدة كل أسبوع قبل الماتش. اختار اللي الفريق محتاجه.</p>' +
-            (state.trained ? '<div class="mod-warn">عملت جلسة الأسبوع ده. الجلسة الجاية بعد الماتش.</div>' : '') + '</div>';
+            '<p class="mod-p">التدريب مجاني ومفتوح زي ما تحب — مش بياخد وقت من أسبوعك ومفيش حد أقصى للجلسات. اختار اللي الفريق محتاجه.</p></div>';
         var opts = [
             { k: 'fit', i: 'train', t: 'لياقة', d: 'كل اللاعيبة تستعيد لياقتها (+14) بس المعنويات تنزل شوية' },
             { k: 'skill', i: 'target', t: 'مهارة', d: '3 لاعيبة يزيد تقييمهم نقطة' },
@@ -2690,7 +2819,7 @@
         opts.forEach(function (o) {
             h += '<div class="mod-card tight"><div class="mod-between"><div class="mod-h3" style="margin:0">' + o.i + ' ' + o.t + '</div></div>' +
                 '<p class="mod-p" style="margin:6px 0 10px">' + o.d + '</p>' +
-                '<button class="mod-btn small" style="width:100%" data-act="train" data-kind="' + o.k + '"' + (state.trained ? ' disabled' : '') + '>ابدأ الجلسة</button></div>';
+                '<button class="mod-btn small" style="width:100%" data-act="train" data-kind="' + o.k + '">ابدأ الجلسة</button></div>';
         });
         h += '<button class="mod-btn ghost" data-act="go" data-view="hub">رجوع</button>';
         return h;
@@ -2706,7 +2835,7 @@
         if (!state.mk[id]) state.mk[id] = { tries: 0, ask: null, counter: null };
         return state.mk[id];
     }
-    function genName(r) { return FIRST[Math.floor(r() * FIRST.length)] + ' ' + LAST[Math.floor(r() * LAST.length)]; }
+    function genName(r) { return genPlayerName(r); }
     function marketPlayers() {
         var r = rng(hashStr('mk2|' + state.seed + '|' + state.season));
         var mkt = marketMood();
@@ -2805,6 +2934,95 @@
         toast = 'رفضوا عرضك خلاص — ' + p.name + ' مش هيتنازل أكتر من كده';
         save(); render(); return;
     }
+    /* ================= التفاوض: وكيل اللاعب → اللاعب → التوقيع ================= */
+    function negoInit(p) {
+        state.nego = {
+            id: p.id, price: p.ask, agentOk: false, playerOk: false,
+            triesA: 0, triesP: 0, wageX: 1, log: [], stage: 'agent'
+        };
+        return state.nego;
+    }
+    function negoLog(t) { if (state.nego) { state.nego.log.unshift(t); if (state.nego.log.length > 6) state.nego.log.length = 6; } }
+    function viewNego() {
+        var ng = state.nego;
+        var p = ng ? marketPlayers().filter(function (x) { return x.id === ng.id; })[0] : null;
+        if (!ng || !p) { view = 'transfers'; return viewTransfers(); }
+        var stage = !ng.agentOk ? 1 : !ng.playerOk ? 2 : 3;
+        var h = '<div class="mod-card"><div class="mod-between"><div class="mod-h2" style="margin:0">تفاوض · ' + esc(p.name) + '</div>' +
+            '<span class="mod-chip gold">' + bd(money(ng.price)) + '</span></div>' +
+            '<div class="mod-note" style="margin-top:4px">' + POS_AR[p.pos] + ' · تقييم ' + bd(p.rating) + ' · ' + bd(p.age) + ' سنة · السعر الأصلي ' + bd(money(p.ask)) + '</div>' +
+            '<div class="mod-row" style="margin-top:10px;gap:6px">' +
+            ['١ الوكيل', '٢ اللاعب', '٣ التوقيع'].map(function (t, i) {
+                var on = stage === i + 1, done = stage > i + 1;
+                return '<span class="mod-chip ' + (on ? 'gold' : done ? 'green' : '') + '" style="flex:1;justify-content:center">' + (done ? '✓ ' : '') + t + '</span>';
+            }).join('') + '</div></div>';
+
+        if (stage === 1) {
+            h += '<div class="mod-card"><div class="mod-h3">وكيل أعمال اللاعب</div>' +
+                '<p class="mod-p">«اللاعب عنده عروض تانية. إيه اللي يخليه ييجي لك انت؟»</p>' +
+                '<button class="mod-btn small" style="width:100%" data-act="nego-arg" data-k="pitch">اشرحله إن اللاعب هيلعب أساسي ويبان معاك</button>' +
+                '<button class="mod-btn small ghost" style="width:100%" data-act="nego-arg" data-k="cut">اطلب تخفيض ١٠٪ على السعر</button>' +
+                '<button class="mod-btn small ghost" style="width:100%" data-act="nego-arg" data-k="fee">ادفع عمولة للوكيل ٥٪</button></div>';
+        } else if (stage === 2) {
+            h += '<div class="mod-card"><div class="mod-h3">قعدة مع اللاعب نفسه</div>' +
+                '<p class="mod-p">«الوكيل خلّص كلامه. أنا عايز أعرف أنا هعمل إيه هنا.»</p>' +
+                '<button class="mod-btn small" style="width:100%" data-act="nego-arg" data-k="place">وعده بمكان أساسي في التشكيلة</button>' +
+                '<button class="mod-btn small ghost" style="width:100%" data-act="nego-arg" data-k="ambition">كلمه عن طموح النادي والمشروع</button>' +
+                '<button class="mod-btn small ghost" style="width:100%" data-act="nego-arg" data-k="wage">وافق على زيادة راتبه ١٠٪</button></div>';
+        } else {
+            h += '<div class="mod-card"><div class="mod-h3">اتفقتم</div>' +
+                '<p class="mod-p">الوكيل واللاعب موافقين. السعر النهائي ' + bd(money(ng.price)) + ' والمرتب ' +
+                bd(money(Math.round(p.wage * ng.wageX))) + ' في الأسبوع.</p>' +
+                '<button class="mod-btn primary" style="width:100%" data-act="nego-buy">اشتري بـ ' + bd(money(ng.price)) + '</button></div>';
+        }
+        if (ng.log.length) {
+            h += '<div class="mod-card tight"><div class="mod-h3">اللي اتقال</div><div class="mod-list">' +
+                ng.log.map(function (t) { return '<div class="mod-li"><span class="nm">' + esc(t) + '</span></div>'; }).join('') + '</div></div>';
+        }
+        h += '<button class="mod-btn ghost" data-act="nego-close">اسيبه وارجع للسوق</button>';
+        return h;
+    }
+    function negoArg(k) {
+        var ng = state.nego;
+        if (!ng) return;
+        var p = marketPlayers().filter(function (x) { return x.id === ng.id; })[0];
+        if (!p) { view = 'transfers'; return; }
+        var rep = state.rep;
+        var stageAgent = !ng.agentOk;
+        var chance = 0.45, txt = '', ok = false;
+        if (stageAgent) {
+            ng.triesA++;
+            if (k === 'pitch') { chance = 0.42 + rep / 250 - ng.triesA * 0.07; txt = 'قعدت مع الوكيل وشرحتله إن اللاعب هيلعب أساسي ويبان في الدوري.'; }
+            else if (k === 'cut') { chance = 0.38 + rep / 400 - ng.triesA * 0.05; txt = 'طلبت تخفيض ١٠٪ من السعر.'; }
+            else { chance = 0.85 - ng.triesA * 0.05; txt = 'وافقت على عمولة ٥٪ للوكيل.'; }
+        } else {
+            ng.triesP++;
+            if (k === 'place') { chance = 0.45 + (11 - Math.min(state.lineup.length, 11)) * 0.04 + rep / 300 - ng.triesP * 0.06; txt = 'وعدت اللاعب بمكان أساسي في التشكيلة.'; }
+            else if (k === 'ambition') { chance = 0.42 + rep / 260 - ng.triesP * 0.06; txt = 'كلمته عن طموح النادي والمشروع اللي بنبنيه.'; }
+            else { chance = 0.8 - ng.triesP * 0.04; txt = 'وافقت على زيادة راتبه ١٠٪.'; }
+        }
+        chance = clamp(chance, 0.1, 0.95);
+        var r = rng(hashStr('ng2|' + state.seed + '|' + p.id + '|' + (stageAgent ? 'a' : 'p') + ng.triesA + ng.triesP + '|' + k));
+        ok = r() < chance;
+        if (k === 'cut') {
+            if (ok) { ng.price = Math.round(ng.price * 0.9 / 50000) * 50000; ng.agentOk = true; negoLog(txt + ' الوكيل وافق على التخفيض — السعر بقى ' + money(ng.price)); }
+            else { ng.price = Math.round(ng.price * 0.97 / 50000) * 50000; negoLog(txt + ' الوكيل ماوافقش على ١٠٪ بس الصفقة لسه مفتوحة — نزّل السعر شوية بس مش هيتلغى.'); }
+        } else if (k === 'fee') {
+            if (ok) { ng.price = Math.round(ng.price * 1.05 / 50000) * 50000; ng.agentOk = true; negoLog(txt + ' الوكيل وافق — العمولة اتضافت على السعر.'); }
+            else negoLog(txt + ' الوكيل قال العمولة مش كفاية.');
+        } else if (k === 'wage') {
+            if (ok) { ng.wageX = 1.1; ng.playerOk = true; negoLog(txt + ' اللاعب وافق.'); }
+            else negoLog(txt + ' اللاعب قال الراتب مش هو المشكلة.');
+        } else if (ok) {
+            if (stageAgent) { ng.agentOk = true; negoLog(txt + ' الوكيل اقتنع.'); }
+            else { ng.playerOk = true; negoLog(txt + ' اللاعب اقتنع.'); }
+        } else {
+            negoLog(txt + (stageAgent ? ' الوكيل لسه مش مقتنع — جرب كلام تاني.' : ' اللاعب لسه متردد — جرب حجة تانية.'));
+        }
+        if (!stageAgent && ng.playerOk) { /* done */ }
+        save(); render();
+    }
+
     function viewTransfers() {
         var h = '<div class="mod-card"><div class="mod-between"><div class="mod-h2" style="margin:0">سوق الانتقالات</div>' +
             '<span class="mod-chip gold">' + bd(money(state.budget)) + ' ج.م</span></div>' +
@@ -2840,17 +3058,15 @@
                 '<span class="rate' + rateCls(p.rating) + '">' + p.rating + '</span>' +
                 '<span class="mod-chip gold">' + (price ? bd(money(price)) : 'ببلاش') + '</span>' +
                 '<button class="mod-btn small primary" data-act="buy" data-id="' + p.id + '"' + (can ? '' : ' disabled') + '>' + (p.counter != null ? 'اقبل الوسط' : 'اشتري') + '</button>' +
-                (p.ask > 0 && p.counter == null ? '<span class="mod-nego">' +
-                    '<button class="mod-btn small ghost" data-act="nego" data-id="' + p.id + '" data-pct="10">−١٠٪</button>' +
-                    '<button class="mod-btn small ghost" data-act="nego" data-id="' + p.id + '" data-pct="20">−٢٠٪</button>' +
-                    '<button class="mod-btn small ghost" data-act="nego" data-id="' + p.id + '" data-pct="35">−٣٥٪</button></span>' : '') +
+                (p.ask > 0 ? '<span class="mod-nego">' +
+                    '<button class="mod-btn small ghost" data-act="nego-open" data-id="' + p.id + '">تفاوض</button></span>' : '') +
                 '</div>';
         });
         h += '</div></div>';
         var moves = (state.world && state.world.moves) || [];
         h += '<div class="mod-card"><div class="mod-between"><div class="mod-h2" style="margin:0">السوق بين الأندية</div>' +
             '<span class="mod-chip">' + bd(moves.length) + ' حركة</span></div>' +
-            '<div class="mod-note">الأندية بتشتري وتبيع بينها في نص الموسم وآخره — مش السوق شغال معاك بس. اللاعيبة اللي بتتنقل بتلاقيها في فرقها الجديدة.</div>' +
+            '<div class="mod-note">السوق شغال ٢٤ ساعة ومش بيقفل. الأندية بتشتري وتبيع بينها طول الموسم — مش السوق شغال معاك بس.</div>' +
             '<div class="mod-list">';
         if (!moves.length) h += '<p class="mod-p">لسه مفيش حركة في السوق الموسم ده.</p>';
         moves.slice(0, 14).forEach(function (m) {
@@ -3180,23 +3396,25 @@
         if (press.chosen == null) {
             h += '<div class="pr-opts" id="pr-opts">';
             q.a.forEach(function (a, i) {
-                h += '<button class="mod-answer pr-opt pr-hide" data-act="answer" data-i="' + i + '">' + esc(a.t) +
+                h += '<button class="mod-answer pr-opt pr-hide' + (press.sel === i ? ' on' : '') + '" data-act="press-sel" data-i="' + i + '">' + esc(a.t) +
                     (a.n ? '<span class="mod-note" style="display:block;margin-top:4px">' + esc(a.n) + '</span>' : '') + '</button>';
             });
             h += '</div>';
+            h += '<textarea class="mod-input pr-custom pr-hide" id="pr-custom" rows="2" placeholder="أو اكتب ردك بكلامك...">' + esc(press.custom || '') + '</textarea>';
+            h += '<div class="pr-actions pr-hide" id="pr-actions">' +
+                '<button class="mod-btn primary" data-act="press-confirm">أكد الرد</button>' +
+                '<button class="mod-btn ghost" data-act="press-pass">مش هرد</button></div>';
+            h += '<div class="pr-hint" id="pr-hint2">اختار رد أو اكتب اللي انت عايزه، وتقدر تغيّره براحتك قبل ما تأكد.</div>';
         } else {
-            var a = q.a[press.chosen];
-            var parts = [];
-            if (a.e.fans) parts.push({ t: 'الجمهور ' + (a.e.fans > 0 ? '+' : '') + a.e.fans, up: a.e.fans > 0 });
-            if (a.e.board) parts.push({ t: 'الإدارة ' + (a.e.board > 0 ? '+' : '') + a.e.board, up: a.e.board > 0 });
-            if (a.e.morale) parts.push({ t: 'اللاعيبة ' + (a.e.morale > 0 ? '+' : '') + a.e.morale, up: a.e.morale > 0 });
-            if (a.e.rep) parts.push({ t: 'سمعتك ' + (a.e.rep > 0 ? '+' : '') + a.e.rep, up: a.e.rep > 0 });
+            var ans = press.ans || { text: '', chips: [], note: '' };
             h += '<div class="pr-coachsay"><span class="pr-av">م</span><div class="pr-bubble">' +
                 '<div class="pr-who">' + ico('mic') + ' المدرب</div><div class="pr-txt" id="pr-atxt"></div></div></div>' +
-                '<div class="pr-eff pr-hide" id="pr-eff">' + parts.map(function (p) {
+                '<div class="pr-eff pr-hide" id="pr-eff">' + (ans.chips || []).map(function (p) {
                     return '<span class="' + (p.up ? 'up' : 'down') + '">' + esc(p.t) + '</span>';
-                }).join('') + (a.n ? '<span>' + esc(a.n) + '</span>' : '') + '</div>' +
-                '<div class="pr-actions pr-hide" id="pr-actions"><button class="mod-btn primary" data-act="next-q">' +
+                }).join('') + (ans.note ? '<span>' + esc(ans.note) + '</span>' : '') + '</div>' +
+                '<div class="pr-actions pr-hide" id="pr-actions">' +
+                '<button class="mod-btn ghost" data-act="press-edit">عدّل الرد</button>' +
+                '<button class="mod-btn primary" data-act="next-q">' +
                 (press.i + 1 < press.qs.length ? 'السؤال التالي' : 'اقفل المؤتمر') + '</button></div>';
         }
         h += '</div></div>';
@@ -3213,11 +3431,11 @@
         prReset();
         if (press.chosen == null) {
             /* الاختيارات بتنزل وهي لسه بتتكلم، عشان المشهد ما يبقاش فاضي */
-            pressAnim.toks.push(setTimeout(function () { prReveal(['#pr-opts .pr-opt']); }, 700));
-            prType(qel, q.q, 26, function () { prReveal(['#pr-opts .pr-opt']); });
+            pressAnim.toks.push(setTimeout(function () { prReveal(['#pr-opts .pr-opt', '#pr-custom', '#pr-actions', '#pr-hint2']); }, 700));
+            prType(qel, q.q, 26, function () { prReveal(['#pr-opts .pr-opt', '#pr-custom', '#pr-actions', '#pr-hint2']); });
         } else {
             qel.textContent = q.q;
-            prType(host.querySelector('#pr-atxt'), q.a[press.chosen].t, 24, function () { prReveal(['#pr-eff', '#pr-actions']); });
+            prType(host.querySelector('#pr-atxt'), (press.ans && press.ans.text) || '', 24, function () { prReveal(['#pr-eff', '#pr-actions']); });
         }
     }
     function viewSeason() {
@@ -3354,6 +3572,10 @@
         if (view === 'hub') return viewHub();
         if (view === 'squad') return viewSquad();
         if (view === 'training') return viewTraining();
+        if (view === 'nego') return viewNego();
+        if (view === 'facilities') return viewFacilities();
+        if (view === 'academy') return viewAcademy();
+        if (view === 'finance') return viewFinance();
         if (view === 'transfers') return viewTransfers();
         if (view === 'dressing') return viewDressing();
         if (view === 'tut') return viewTut();
@@ -3568,13 +3790,20 @@
             var tk = btn.getAttribute('data-kind');
             if (tk === 'fit') { state.squad.forEach(function (p) { p.fit = clamp(p.fit + 14, 15, 100); p.morale = clamp(p.morale - 2, 10, 100); }); toast = 'جلسة بدنية خلصت — اللياقة اتحسنت'; }
             if (tk === 'skill') {
-                var cands = state.squad.slice().sort(function (a, b) { return a.rating - b.rating; }).slice(0, 3);
-                cands.forEach(function (p) { p.rating = clamp(p.rating + 1, 40, 95); p.morale = clamp(p.morale - 2, 10, 100); });
+                var dkey = state.season * 100 + state.week;
+                var cands = state.squad.slice().filter(function (p) {
+                    return (p.devKey !== dkey ? 0 : (p.devN || 0)) < (facLvl('training') >= 4 ? 3 : 2);
+                }).sort(function (a, b) { return a.rating - b.rating; }).slice(0, 3);
+                if (!cands.length) { toast = 'الفريق كله خد حصته من التدريب الفني الأسبوع ده — جرّب لياقة أو معنويات'; render(); return; }
+                var gain = facLvl('training') >= 3 ? 2 : 1;
+                cands.forEach(function (p) {
+                    p.rating = clamp(p.rating + gain, 40, 95); p.morale = clamp(p.morale - 2, 10, 100);
+                    if (p.devKey !== dkey) { p.devKey = dkey; p.devN = 1; } else p.devN = (p.devN || 0) + 1;
+                });
                 toast = 'تدريب فني: ' + cands.map(function (p) { return p.name.split(' ')[0]; }).join('، ') + ' زادوا نقطة';
             }
             if (tk === 'morale') { state.squad.forEach(function (p) { p.morale = clamp(p.morale + 12, 10, 100); }); toast = 'غرفة اللبس اتظبطت — المعنويات عالية'; }
             if (tk === 'tactic') { state.tacticBonus = 6; state.squad.forEach(function (p) { p.morale = clamp(p.morale - 1, 10, 100); }); toast = 'حضّرنا الخصم — بونص في الماتش الجاي (اللاعيبة زهقت شوية من التحليل)'; }
-            state.trained = true;
             news('' + toast);
             save(); go('hub'); return;
         }
@@ -3585,14 +3814,50 @@
             signPlayer(mk, mk.ask, 'buy');
             return;
         }
-        if (act === 'nego') {
+        if (act === 'nego-open') {
             var nid = btn.getAttribute('data-id');
-            var pct = parseInt(btn.getAttribute('data-pct'), 10) || 10;
             var np = marketPlayers().filter(function (p) { return p.id === nid; })[0];
             if (!np) return;
             if (np.ask <= 0) { toast = 'اللاعب ده مجاني أو معار — مفيش سعر تتفاوض عليه'; render(); return; }
-            negotiate(np, pct);
+            negoInit(np);
+            save(); view = 'nego'; render();
             return;
+        }
+        if (act === 'nego-arg') { negoArg(btn.getAttribute('data-k')); return; }
+        if (act === 'nego-buy') {
+            var ng = state.nego;
+            var bp = ng ? marketPlayers().filter(function (x) { return x.id === ng.id; })[0] : null;
+            if (!ng || !bp) { view = 'transfers'; render(); return; }
+            bp.wage = Math.round(bp.wage * (ng.wageX || 1));
+            bp.counter = null;
+            state.nego = null;
+            view = 'transfers';
+            signPlayer(bp, ng.price, 'buy');
+            return;
+        }
+        if (act === 'nego-close') { state.nego = null; view = 'transfers'; save(); render(); return; }
+        if (act === 'fac-up') {
+            var fk = btn.getAttribute('data-k');
+            var fc = facCost(fk);
+            if (fc == null) return;
+            if (state.budget < fc) { toast = 'الميزانية مش كفاية — محتاج ' + money(fc - state.budget) + ' كمان'; render(); return; }
+            pay(-fc, 'facility', 'تطوير ' + FAC[fk].n + ' لمستوى ' + (facLvl(fk) + 1));
+            state.fac[fk] = facLvl(fk) + 1;
+            toast = FAC[fk].n + ' بقى مستوى ' + state.fac[fk];
+            news(toast);
+            save(); render(); return;
+        }
+        if (act === 'youth-sign') {
+            var yid = btn.getAttribute('data-id');
+            var yp = academyProspects().filter(function (x) { return x.id === yid; })[0];
+            if (!yp) return;
+            if (state.squad.length >= 20) { toast = 'الفريق كامل (20 لاعب)'; render(); return; }
+            var np2 = { id: yp.id, name: yp.name, pos: yp.pos, rating: yp.rating, age: yp.age, fit: yp.fit, morale: yp.morale, inj: 0, wage: yp.wage, contract: yp.contract, youth: true };
+            state.squad.push(np2);
+            if (state.lineup.length < 11) autoLineup();
+            news('ضميت ' + yp.name + ' من الأكاديمية (تقييم ' + yp.rating + ')');
+            toast = 'الناشئ ' + yp.name + ' بقى في الفريق';
+            save(); render(); return;
         }
         if (act === 'list') {
             var lid = btn.getAttribute('data-id');
@@ -3659,7 +3924,7 @@
                 state.dip.knowledge = Math.min(100, state.dip.knowledge + 7);
                 save(); toast = 'مراجعة +7 معرفة'; go('hub'); return;
             }
-            if (kind === 'train') { if (!spendSlot('train')) return; save(); go('training'); return; }
+            if (kind === 'train') { save(); go('training'); return; }
             if (kind === 'scout') {
                 if (!spendSlot('scout')) return;
                 state.scoutDone = true;
@@ -3810,25 +4075,59 @@
         }
         if (act === 'play') { startMatch(); return; }
         if (act === 'press') { startPress(); return; }
-        if (act === 'answer') {
-            var ai = parseInt(btn.getAttribute('data-i'), 10);
+        if (act === 'press-sel') {
+            if (!press) return;
+            press.sel = parseInt(btn.getAttribute('data-i'), 10);
+            var ta = host.querySelector('#pr-custom');
+            if (ta) press.custom = ta.value;
+            render(); return;
+        }
+        if (act === 'press-confirm' || act === 'press-pass') {
+            if (!press) return;
             var q = press.qs[press.i];
-            var a = q.a[ai];
-            var ea = a.e || {};
+            var ta2 = host.querySelector('#pr-custom');
+            if (ta2) press.custom = (ta2.value || '').trim();
+            var text = '', note = '', ea = {}, kk = null;
+            if (act === 'press-pass') {
+                text = 'معلش، مش هرد على السؤال ده دلوقتي.';
+                note = 'سكتت — مفيش تأثير، ومفيش حد زعل';
+            } else if (press.custom) {
+                /* اللي كتبه بنفسه بيكسب، حتى لو كان مختار رد من القايمة */
+                text = press.custom;
+                ea = { rep: 1, fans: 1, morale: 1 };
+                note = 'رد بكلامك — الجمهور حب إنك واجهتهم';
+            } else if (press.sel != null && q && q.a[press.sel]) {
+                var a = q.a[press.sel];
+                text = a.t; note = a.n || ''; ea = a.e || {}; kk = a.k;
+            } else {
+                toast = 'اختار رد أو اكتب كلامك الأول'; render(); return;
+            }
             var ef = ea.fans || 0, eb = ea.board || 0, em = ea.morale || 0;
             state.fans = clamp(state.fans + (ef > 0 ? Math.round(ef * (1 - state.fans / 150)) : ef), 0, 100);
             state.board = clamp(state.board + (eb > 0 ? Math.round(eb * (1 - state.board / 150)) : eb), 0, 100);
             state.squad.forEach(function (p) { p.morale = clamp(p.morale + em, 10, 100); });
             if (ea.rep) state.rep = clamp(state.rep + ea.rep, 0, 100);
             if (ea.promise === 'title') { state.titlePromise = true; news('وعدت الجمهور باللقب في مؤتمر — الحساب آخر الموسم'); }
-            press.chosen = ai;
+            var chips = [];
+            if (ef) chips.push({ t: 'الجمهور ' + (ef > 0 ? '+' : '') + ef, up: ef > 0 });
+            if (eb) chips.push({ t: 'الإدارة ' + (eb > 0 ? '+' : '') + eb, up: eb > 0 });
+            if (em) chips.push({ t: 'اللاعيبة ' + (em > 0 ? '+' : '') + em, up: em > 0 });
+            if (ea.rep) chips.push({ t: 'سمعتك ' + (ea.rep > 0 ? '+' : '') + ea.rep, up: ea.rep > 0 });
+            press.ans = { text: text, chips: chips, note: note };
+            press.chosen = act === 'press-pass' ? -1 : (press.sel != null ? press.sel : 'c');
             save(); render();
-            playSeq([{ k: a.k }], a.t);
+            playSeq(kk ? [{ k: kk }] : [], text);
+            return;
+        }
+        if (act === 'press-edit') {
+            if (!press) return;
+            press.chosen = null; press.ans = null;
+            save(); render();
             return;
         }
         if (act === 'next-q') {
             press.i++;
-            press.chosen = null;
+            press.chosen = null; press.sel = null; press.custom = ''; press.ans = null;
             if (press.i >= press.qs.length) {
                 advanceWeek();
                 press = null;
@@ -3905,8 +4204,8 @@
         if (CROWD.ctx) { try { CROWD.ctx.close(); } catch (e) { } }
         CROWD = { ctx: null, gain: null, on: false };
     }
-    /* ================= الماتش الحي: ٩٠ دقيقة في ١٥ ثانية حقيقية ================= */
-    var MATCH_SECONDS = 30;
+    /* ================= الماتش الحي: ٩٠ دقيقة في ٢٥ ثانية ================= */
+    var MATCH_SECONDS = 25;
     var live = null;
 
     function startMatch() {
@@ -3972,19 +4271,19 @@
         var aMe = mine.att * t, dMe = mine.def * t;
         var lamH, lamA;
         if (myHome) {
-            lamH = 1.45 * Math.pow(aMe / opp, 2.5) * 1.09 / 90;
-            lamA = 1.45 * Math.pow(opp / dMe, 2.5) * 0.95 / 90;
+            lamH = 1.12 * Math.pow(aMe / opp, 2.5) * 1.09 / 90;
+            lamA = 1.12 * Math.pow(opp / dMe, 2.5) * 0.95 / 90;
         } else {
-            lamH = 1.45 * Math.pow(opp / dMe, 2.5) * 1.09 / 90;
-            lamA = 1.45 * Math.pow(aMe / opp, 2.5) * 0.95 / 90;
+            lamH = 1.12 * Math.pow(opp / dMe, 2.5) * 1.09 / 90;
+            lamA = 1.12 * Math.pow(aMe / opp, 2.5) * 0.95 / 90;
         }
-        if (Math.random() < 0.34) live.shots.h++;
-        if (Math.random() < 0.26) live.shots.a++;
+        if (Math.random() < 0.26) live.shots.h++;
+        if (Math.random() < 0.20) live.shots.a++;
         var edge = myHome ? (aMe - opp) : (opp - dMe);
         live.poss = clamp(Math.round(50 + edge * 0.9 + (Math.random() * 8 - 4)), 24, 76);
         if (Math.random() < lamH) liveGoal('h', min);
         if (Math.random() < lamA) liveGoal('a', min);
-        if (!live.paused && Math.random() < 0.026) liveCard(min);
+        if (!live.paused && Math.random() < 0.015) liveCard(min);
     }
     function liveGoal(side, min) {
         var clubId = side === 'h' ? live.home : live.away;
@@ -3993,12 +4292,23 @@
         if (side === 'h') { live.hg++; live.shots.h++; } else { live.ag++; live.shots.a++; }
         var nm = info.name;
         var mine = clubId === state.clubId;
-        pushEvent({ type: 'goal', side: side, name: nm, pid: info.pid, club: clubId, text: 'جووول! ' + nm, min: min });
+        /* الجون بيوصف إزاي جه: عرضية، تسديدة، بينية، ركنية... */
+        var HOW = [
+            'عرضية من الناحية اليمين ولعبها برأسه في الشبكة',
+            'تسديدة قوية من بره المنطقة دخلت الزاوية',
+            'استلم الكورة في العمق وسدد من غير ما يوقفها',
+            'بينية بين الدفاع وركض عليها لوحده وسجل',
+            'ركنية والدفاع ماوصلهاش والكرة في الشبكة',
+            'انفراد بالحارس وسدد بين رجليه بهدوء',
+            'متابعة لتسديدة ارتدت من الحارس وحطها في الفاضي'
+        ];
+        var how = HOW[Math.floor(Math.random() * HOW.length)];
+        pushEvent({ type: 'goal', side: side, name: nm, pid: info.pid, club: clubId, text: 'جووول! ' + nm + ' — ' + how, min: min });
         var vk = mine ? pickVariant('goal', 10) : pickVariant('against', 10);
         var seq = vk ? [{ k: vk }] : [];
         crowdLevel(0.42);
         setTimeout(function () { crowdLevel(0.14); }, 2600);
-        announce(seq, (mine ? 'جووول! ' : 'هدف للخصم… ') + nm + ' — د ' + min + ' · النتيجة ' + live.hg + ' : ' + live.ag, 'goal', 2400);
+        announce(seq, (mine ? 'جووول! ' : 'هدف للخصم… ') + nm + ' — ' + how + ' · د ' + min + ' · النتيجة ' + live.hg + ' : ' + live.ag, 'goal', 2400);
     }
     function liveCard(min) {
         var side = Math.random() < 0.5 ? 'h' : 'a';
@@ -4208,7 +4518,7 @@
         if (ctxPool.length) qs.push(ctxPool.splice(Math.floor(r() * ctxPool.length), 1)[0]);
         while (qs.length < 3 && pool.length) qs.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
         for (var i = qs.length - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)); var t = qs[i]; qs[i] = qs[j]; qs[j] = t; }
-        press = { qs: qs, i: 0, chosen: null, o: Math.floor(r() * PRESS_OUTLETS.length) };
+        press = { qs: qs, i: 0, chosen: null, sel: null, custom: '', ans: null, o: Math.floor(r() * PRESS_OUTLETS.length) };
         view = 'press'; render();
         if (qs[0]) playSeq([{ k: qs[0].k }], qs[0].q);
     }
@@ -4257,9 +4567,7 @@
             state.world.cash[c.id] = Math.round(c.budget * 1.2);
         });
         var deals = runWorldWindow('summer');
-        var left = closeMarket('summer');
         if (deals) news('سوق الصيف: ' + deals + ' انتقال بين الأندية التانية');
-        if (left) news('في لاعيبة مشيت من غير ما تحل وضعها قبل ما السوق يقفل');
         state.rep = clamp(state.rep + (mr.pos <= (AMBITION_TARGET[clubById(state.clubId).ambition] || 6) ? 4 : -3), 0, 100);
         var oldTier = promoted ? 2 : relegated ? 1 : state.tier;
         if (state.titlePromise) {
@@ -4271,6 +4579,15 @@
         state.feuds.forEach(function (f) { f.lvl = Math.max(0, f.lvl - 1); });
         state.feuds = state.feuds.filter(function (f) { return f.lvl > 0; });
         maybeJobOffer(mr.pos, rows.length);
+        var rev = seasonRevenue();
+        if (rev > 0) {
+            var sh = state.shares || { sponsor: 12, players: 8, board: 6, you: 4 };
+            var toPlayers = Math.round(rev * sh.players / 100), toBoard = Math.round(rev * sh.board / 100), toMe = Math.round(rev * sh.you / 100);
+            if (toPlayers) pay(-toPlayers, 'share', 'حصة اللاعيبة من دخل الموسم');
+            if (toBoard) pay(-toBoard, 'share', 'حصة الإدارة من دخل الموسم');
+            if (toMe) pay(-toMe, 'share', 'حصة المدرب من دخل الموسم');
+            news('توزيع حصة الموسم من ' + money(rev) + ': اللاعيبة ' + money(toPlayers) + ' · الإدارة ' + money(toBoard) + ' · انت ' + money(toMe));
+        }
         resetWeek();
         news('موسم ' + state.season + ' بدأ. ميزانيتك ' + money(state.budget) + ' ج.م');
         view = 'hub'; toast = 'موسم جديد بدأ — بالتوفيق يا كابتن';
@@ -4389,10 +4706,10 @@
         } catch (e) { }
         return h > w;
     }
-    function tryLockLandscape() {
+    function tryLockPortrait() {
         try {
             if (!screen.orientation || !screen.orientation.lock) return false;
-            var r = screen.orientation.lock('landscape');
+            var r = screen.orientation.lock('portrait');
             if (r && r.catch) r.catch(function () { });
             return true;
         } catch (e) { return false; }
@@ -4404,10 +4721,10 @@
         try {
             var el = document.documentElement;
             var fn = el.requestFullscreen || el.webkitRequestFullscreen || el.webkitRequestFullScreen;
-            if (!fn) { tryLockLandscape(); return; }
+            if (!fn) { tryLockPortrait(); return; }
             var r;
             try { r = fn.call(el, { navigationUI: 'hide' }); } catch (e2) { r = fn.call(el); }
-            if (r && r.then) r.then(function () { tryLockLandscape(); }, function () { tryLockLandscape(); });
+            if (r && r.then) r.then(function () { tryLockPortrait(); }, function () { tryLockPortrait(); });
             else setTimeout(tryLockLandscape, 120);
         } catch (e) { }
     }
@@ -4437,32 +4754,29 @@
             + '<span>اللعبة معمولة بالعرض. لف الموبايل أفقي وكمّل، أو دوس «حاول تاني» لو الشاشة لسه واقفة.</span>'
             + '<button type="button">حاول تاني</button>';
         var btn = d.querySelector('button');
-        if (btn) btn.addEventListener('click', function () { ensureFullscreen(); tryLockLandscape(); setTimeout(syncRot, 250); });
+        if (btn) btn.addEventListener('click', function () { ensureFullscreen(); tryLockPortrait(); setTimeout(syncRot, 250); });
         document.body.appendChild(d);
         ORI.rot = d;
         return d;
     }
     function syncRot() {
-        try {
-            var show = isTouchPhone() && inPortrait() && !!host;
-            var d = rotNode();
-            if (show) d.classList.add('on'); else d.classList.remove('on');
-        } catch (e) { }
+        /* اللعبة بقت بالطول: مفيش شاشة «لف الموبايل» خلاص */
+        try { var d = document.querySelector('.mod-rot'); if (d) d.classList.remove('on'); } catch (e) { }
     }
     function setupOrientation() {
-        tryLockLandscape();
+        tryLockPortrait();
         syncRot();
         try {
             if (screen.orientation && screen.orientation.addEventListener) {
-                screen.orientation.addEventListener('change', function () { tryLockLandscape(); syncRot(); });
+                screen.orientation.addEventListener('change', function () { tryLockPortrait(); syncRot(); });
             }
         } catch (e) { }
-        try { window.addEventListener('orientationchange', function () { setTimeout(function () { tryLockLandscape(); syncRot(); }, 150); }); } catch (e) { }
+        try { window.addEventListener('orientationchange', function () { setTimeout(function () { tryLockPortrait(); syncRot(); }, 150); }); } catch (e) { }
         try { window.addEventListener('resize', syncRot); } catch (e) { }
         try {
             var once = function () {
                 try {
-                    if (isTouchPhone() && inPortrait()) { ensureFullscreen(); tryLockLandscape(); }
+                    if (isTouchPhone() && inPortrait()) { ensureFullscreen(); tryLockPortrait(); }
                 } catch (e) { }
                 setTimeout(syncRot, 200);
                 try { document.removeEventListener('pointerdown', once, true); } catch (e) { }
@@ -4555,6 +4869,9 @@
             if (p.starts == null) p.starts = 0;
         });
         if (!st.world || !st.world.rosters) st.world = initWorld(st);
+        if (!st.fac) st.fac = { stadium: 1, medical: 1, training: 1 };
+        if (st.sponsor == null) st.sponsor = 1;
+        if (!st.shares) st.shares = { sponsor: 12, players: 8, board: 6, you: 4 };
         if (!st.scout) st.scout = makeScoutFor(st);
         st.v = 2;
         return st;
@@ -4566,6 +4883,11 @@
         host = null;
     }
 
+    document.addEventListener('input', function (e) {
+        try {
+            if (e && e.target && e.target.id === 'pr-custom' && press) press.custom = e.target.value;
+        } catch (er) { }
+    });
     document.addEventListener('click', function (e) {
         if (!host) return;
         onClick(e);
@@ -4627,7 +4949,7 @@
     });
     document.addEventListener('pointercancel', function () { if (DRAG.id) dragClear(); });
 
-    window.Modarreb = { mount: mount, unmount: unmount, version: 4, voiceInfo: function () { return { keys: VOICE.keys ? Object.keys(VOICE.keys).length : 0, data: VOICE.data ? Object.keys(VOICE.data).length : 0, unlocked: VOICE.unlocked, last: VOICE.last, clips: VOICE.clips, tts: VOICE.tts, crowd: CROWD.on }; }, ledgerBalanceOk: function () { return state ? ledgerBalanceOk() : null; }, ledgerSum: function () { return state ? ledgerSum() : null; }, totalWages: function () { return state ? totalWages() : null; }, getState: function () { return state; }, auditGoals: function () { return state ? auditGoals() : null; }, tacticEffect: function () { return state ? tacticEffect() : null; }, swap: function (a, b) { return state ? swapLineup(a, b) : null; }, lineup: function () { return state ? state.lineup.slice() : null; } };
+    window.Modarreb = { mount: mount, unmount: unmount, version: 4, saveNow: function () { saveOnExit(); return state ? state.week : -1; }, voiceInfo: function () { return { keys: VOICE.keys ? Object.keys(VOICE.keys).length : 0, data: VOICE.data ? Object.keys(VOICE.data).length : 0, unlocked: VOICE.unlocked, last: VOICE.last, clips: VOICE.clips, tts: VOICE.tts, crowd: CROWD.on }; }, ledgerBalanceOk: function () { return state ? ledgerBalanceOk() : null; }, ledgerSum: function () { return state ? ledgerSum() : null; }, totalWages: function () { return state ? totalWages() : null; }, getState: function () { return state; }, auditGoals: function () { return state ? auditGoals() : null; }, tacticEffect: function () { return state ? tacticEffect() : null; }, swap: function (a, b) { return state ? swapLineup(a, b) : null; }, lineup: function () { return state ? state.lineup.slice() : null; } };
 })();
 
 </script>
