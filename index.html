@@ -1073,7 +1073,7 @@
     var press = null;
     /* نسخة اللعبة الحية: أي تحديث ننشره بيوصل للتطبيق من غير ما حد ينزّل APK */
     var LIVE_URL = 'https://ezzayeg.github.io/coach-game/';
-    var APP_BUILD = '2026-12-22.24';
+    var APP_BUILD = '2026-12-23.25';
     var offlineNote = false;
     var updateInfo = null;
 
@@ -2666,7 +2666,8 @@
             '<div class="mod-note" style="margin:3px 0 0">' + esc(clubCity(state.clubId)) + ' · ' + esc(clubStadium(state.clubId)) + '</div></div>' +
             '<span class="mod-chip ' + (state.tier === 1 ? 'gold' : '') + '">' + esc(tierName(state.league, state.tier)) + '</span></div>' +
             '<p class="mod-p" style="margin:8px 0 0">' + esc(clubHistory(state.clubId)) + '</p>' +
-            '<button class="mod-btn small ghost" style="width:100%;margin-top:10px" data-act="settings">تغيير الفريق والبدء من الأول</button></div>';
+            '<button class="mod-btn small ghost" style="width:100%;margin-top:10px" data-act="settings">تغيير الفريق والبدء من الأول</button>' +
+            '<button class="mod-btn small" style="width:100%;margin-top:8px" data-act="save-panel">تصدير / استيراد الحفظ</button></div>';
         // تحذيرات: طلبات رحيل، خلافات، وعود معلقة
         var reqs = state.squad.filter(function (p) { return p.req; });
         var feuds = activeFeuds();
@@ -3646,6 +3647,7 @@
     }
     function overlayHTML() {
         if (overlay && overlay.kind === 'reset') return resetOverlayHTML();
+        if (overlay && overlay.kind === 'save') return saveOverlayHTML();
         return tutOverlayHTML();
     }
     function resetOverlayHTML() {
@@ -3656,6 +3658,72 @@
             '<div class="mod-warn">كل تقدمك في الكارير ده هيتمسح ومش هينفع ترجعه.</div>' +
             '<button class="mod-btn danger" data-act="reset-confirm" style="margin-top:12px">' + ico('ball') + ' أيوه، ابدأ من الأول</button>' +
             '<button class="mod-btn ghost" data-act="tut-close" style="margin-top:8px">لأ، رجّعني</button>' +
+            '</div></div>';
+    }
+    var saveCache = { text: '', ready: false, bytes: 0 };
+    function b64FromBytes(u8) {
+        var out = '', step = 0x8000;
+        for (var i = 0; i < u8.length; i += step) {
+            out += String.fromCharCode.apply(null, u8.subarray(i, i + step));
+        }
+        return btoa(out);
+    }
+    function bytesFromB64(b64) {
+        var bin = atob(b64), u8 = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        return u8;
+    }
+    function packSave(raw, cb) {
+        try {
+            if (window.CompressionStream && window.Blob && window.Response) {
+                var cs = new CompressionStream('gzip');
+                var st = new Blob([raw]).stream().pipeThrough(cs);
+                new Response(st).arrayBuffer().then(function (buf) {
+                    cb('GZ:' + b64FromBytes(new Uint8Array(buf)));
+                }).catch(function () { cb(raw); });
+                return;
+            }
+        } catch (e) { }
+        cb(raw);
+    }
+    function unpackSave(txt, cb) {
+        var t = String(txt || '').trim();
+        if (t.indexOf('GZ:') !== 0) { cb(t); return; }
+        try {
+            if (!window.DecompressionStream) { cb(''); return; }
+            var u8 = bytesFromB64(t.slice(3).replace(/\s+/g, ''));
+            var ds = new DecompressionStream('gzip');
+            var st = new Blob([u8]).stream().pipeThrough(ds);
+            new Response(st).text().then(function (out) { cb(out); }).catch(function () { cb(''); });
+        } catch (e) { cb(''); }
+    }
+    function prepExport() {
+        var raw = '';
+        try { raw = JSON.stringify(state); } catch (e) { raw = ''; }
+        saveCache = { text: '', ready: false, bytes: raw.length };
+        packSave(raw, function (packed) {
+            saveCache = { text: packed, ready: true, bytes: raw.length };
+            if (overlay && overlay.kind === 'save') render();
+        });
+    }
+    function saveOverlayHTML() {
+        var info = state ? ('موسم ' + bd(state.season) + ' · الجولة ' + bd((state.week || 0) + 1) + ' · ' + clubName(state.clubId)) : '';
+        var code = saveCache.ready ? saveCache.text : '';
+        var size = saveCache.ready ? (Math.round(saveCache.text.length / 1024) + ' كيلو كود') : 'بيتجهز…';
+        return '<div class="mod-ovl"><div class="mod-ovl-card">' +
+            '<div class="mod-between"><div class="mod-h2" style="margin:0">' + ico('brain') + ' حفظ اللعبة</div>' +
+            '<button class="mod-icon-btn" data-act="tut-close" aria-label="إغلاق">✕</button></div>' +
+            '<div class="mod-note" style="margin:8px 0 4px">' + info + ' · ' + esc(size) + '</div>' +
+            '<div class="mod-h3">تصدير</div>' +
+            '<p class="mod-p" style="margin:4px 0 6px">انسخ الكود ده واحفظه في أي مكان (ملاحظات، رسالة لنفسك). ده كل تقدمك.</p>' +
+            '<textarea class="mod-input" id="save-out" rows="3" readonly placeholder="بيتجهز…">' + esc(code) + '</textarea>' +
+            '<button class="mod-btn primary" data-act="save-copy" style="margin-top:8px">انسخ الكود</button>' +
+            '<button class="mod-btn ghost" data-act="save-download" style="margin-top:8px">نزّل ملف الحفظ</button>' +
+            '<div class="mod-h3" style="margin-top:16px">استيراد</div>' +
+            '<p class="mod-p" style="margin:4px 0 6px">الصق كود حفظ هنا واستورده — هياخد مكان اللعبة الحالية.</p>' +
+            '<textarea class="mod-input" id="save-in" rows="3" placeholder="الصق الكود هنا..."></textarea>' +
+            '<button class="mod-btn" data-act="save-import" style="margin-top:8px">استورد الحفظ</button>' +
+            '<div class="mod-note" id="save-msg" style="margin-top:8px"></div>' +
             '</div></div>';
     }
     function doReset() {
@@ -3733,6 +3801,52 @@
         }
         if (act === 'go') { go(btn.getAttribute('data-view')); return; }
         if (act === 'help') { openTut(); return; }
+        if (act === 'save-panel') { overlay = { kind: 'save', from: view }; if (live) live.paused = true; saveCache = { text: '', ready: false, bytes: 0 }; render(); prepExport(); return; }
+        if (act === 'save-copy') {
+            var ta = host.querySelector('#save-out'), m1 = host.querySelector('#save-msg'), okc = false;
+            if (ta && !ta.value) { if (m1) m1.textContent = 'استنى لحظة لحد ما الكود يجهز.'; return; }
+            try { if (ta) { ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length); okc = document.execCommand('copy'); } } catch (e) { okc = false; }
+            if (!okc && ta && navigator.clipboard) { try { navigator.clipboard.writeText(ta.value); okc = true; } catch (e) { } }
+            if (m1) m1.textContent = okc ? 'اتنسخ ✓ احفظه في مكان أمين.' : 'مقدرتش أنسخ لوحده — دوس مطوّل على الكود واختار «تحديد الكل» ثم «نسخ».';
+            return;
+        }
+        if (act === 'save-download') {
+            var m2 = host.querySelector('#save-msg');
+            try {
+                var blob = new Blob([saveCache.text || JSON.stringify(state)], { type: 'application/json' });
+                var a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = 'modarreb-save-' + (state ? state.season + '-' + ((state.week || 0) + 1) : '1') + ((saveCache.text || '').indexOf('GZ:') === 0 ? '.txt' : '.json');
+                document.body.appendChild(a); a.click();
+                setTimeout(function () { try { URL.revokeObjectURL(a.href); if (a.parentNode) a.parentNode.removeChild(a); } catch (e) { } }, 2500);
+                if (m2) m2.textContent = 'لو الملف مانزلش، استخدم زرار النسخ فوق.';
+            } catch (e) { if (m2) m2.textContent = 'التنزيل مش متاح هنا — استخدم زرار النسخ.'; }
+            return;
+        }
+        if (act === 'save-import') {
+            var tin = host.querySelector('#save-in'), m3 = host.querySelector('#save-msg');
+            var txt = tin ? (tin.value || '').trim() : '';
+            if (!txt) { if (m3) m3.textContent = 'الصق كود الحفظ الأول.'; return; }
+            if (m3) m3.textContent = 'بيتحقق من الكود…';
+            unpackSave(txt, function (plain) {
+                var st = null;
+                try { st = JSON.parse(plain); } catch (e) { st = null; }
+                var mm = host ? host.querySelector('#save-msg') : null;
+                if (!st || !st.v || !st.clubId || !st.squad) {
+                    if (mm) mm.textContent = 'الكود مش صالح — اتأكد إنك ناسخه كامل من غير أي زيادة.';
+                    return;
+                }
+                state = st; fixturesCache = null; press = null;
+                var raw2 = '';
+                try { raw2 = JSON.stringify(state); } catch (e) { raw2 = ''; }
+                try { if (window.localStorage) window.localStorage.setItem(SAVE_KEY, raw2); } catch (e) { }
+                try { if (bridge && bridge.set) bridge.set(raw2); } catch (e) { }
+                overlay = null; view = 'hub'; lastView = '';
+                toast = 'تم استيراد الحفظ — كمّل مع ' + clubName(state.clubId) + '.';
+                render();
+            });
+            return;
+        }
         if (act === 'settings') { overlay = { kind: 'reset', from: view }; if (live) live.paused = true; render(); return; }
         if (act === 'reset-confirm') { doReset(); return; }
         if (act === 'tut-close') { closeTut(); return; }
