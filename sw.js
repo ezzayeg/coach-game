@@ -1,5 +1,5 @@
 /* نسخة جديدة من الـservice worker: الصفحة وملف الإصدار من الشبكة الأول، والملفات التقيلة من الكاش */
-var CACHE = 'coach-v7';
+var CACHE = 'coach-v8';
 var NET_FIRST = ['./index.html', './version.json', './manifest.json'];
 var SHELL = ['./index.html', './version.json', './manifest.json'];
 self.addEventListener('install', function (e) {
