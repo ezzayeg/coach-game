@@ -1073,7 +1073,7 @@
     var press = null;
     /* نسخة اللعبة الحية: أي تحديث ننشره بيوصل للتطبيق من غير ما حد ينزّل APK */
     var LIVE_URL = 'https://ezzayeg.github.io/coach-game/';
-    var APP_BUILD = '2026-12-15.23';
+    var APP_BUILD = '2026-12-22.24';
     var offlineNote = false;
     var updateInfo = null;
 
@@ -2401,13 +2401,16 @@
     }
     /* مجموعة بليغ الششتاوي (voice2) الأول، ولو مش موجودة نرجع للمجموعة القديمة */
     function loadVoiceData() {
+        /* أصوات المؤتمر الصحفي (5 أصوات مختلفة) بتتحمّل مع أول تحميل */
+        if (!window.PRESS_LOADED) { window.PRESS_LOADED = 1; loadChunks('press-data-', 10); }
         if (window.VOICE_DATA) { VOICE.data = window.VOICE_DATA; return; }
         loadChunks('voice-data-', 8, function () { if (window.VOICE_DATA) VOICE.data = window.VOICE_DATA; });
     }
-    function hasVoice(k) { return !!((VOICE.keys && VOICE.keys[k]) || (VOICE.data && VOICE.data[k])); }
+    function hasVoice(k) { return !!((VOICE.keys && VOICE.keys[k]) || (VOICE.data && VOICE.data[k]) || (window.VOICE_DATA && window.VOICE_DATA[k])); }
     function voiceSrc(k) {
         /* مجموعة بليغ الجديدة أولوية على أي نسخة قديمة في الـbase64 */
         if (VOICE.keys && VOICE.keys[k]) return VOICE.dir + k + '.mp3';
+        if (window.VOICE_DATA && window.VOICE_DATA[k]) return window.VOICE_DATA[k];
         return (VOICE.data && VOICE.data[k]) ? VOICE.data[k] : (VOICE.dir + k + '.mp3');
     }
     /* المتصفح بيمنع الصوت قبل أول لمسة: بنفتح القفل عند أول تفاعل */
@@ -3402,7 +3405,8 @@
             var opG = mine.home === state.clubId ? mine.ag : mine.hg;
             score = myG + ' - ' + opG;
         }
-        var outlet = PRESS_OUTLETS[((press.o || 0) + press.i) % PRESS_OUTLETS.length];
+        var pvo = (window.PRESS_VOICE && window.PRESS_VOICE[q.k] != null) ? window.PRESS_VOICE[q.k] : (((press.o || 0) + press.i) % PRESS_OUTLETS.length);
+        var outlet = PRESS_OUTLETS[pvo];
         var heads = '';
         for (var i = 0; i < 16; i++) {
             heads += '<i class="pr-head" style="animation-delay:' + (i * 0.21).toFixed(2) + 's;height:' + (26 + (i % 5) * 3) + 'px"></i>';
@@ -4158,6 +4162,7 @@
                 view = 'hub'; toast = 'المؤتمر خلص. الجولة الجاية مستنياك.'; render(); return;
             }
             save(); render();
+            if (press && press.qs[press.i]) playSeq([{ k: press.qs[press.i].k }], press.qs[press.i].q);
             return;
         }
         if (act === 'new-season') { newSeason(); return; }
